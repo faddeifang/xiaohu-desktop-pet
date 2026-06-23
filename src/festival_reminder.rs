@@ -156,8 +156,7 @@ impl FestivalReminderSettings {
             .iter()
             .any(|reminder| reminder.id == BIRTHDAY_REMINDER_ID)
         {
-            self.reminders
-                .insert(0, FestivalReminderConfig::birthday());
+            self.reminders.insert(0, FestivalReminderConfig::birthday());
         }
         let mut seen = std::collections::HashSet::new();
         self.reminders
