@@ -5,6 +5,7 @@ mod bubble_content;
 mod bubble_ui;
 mod config;
 mod dialogue;
+mod festival_reminder;
 mod hide_mode;
 mod pet_window;
 mod scheduler;

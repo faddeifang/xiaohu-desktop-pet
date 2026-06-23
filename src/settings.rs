@@ -1,4 +1,5 @@
 use crate::bubble_content::{BubbleContentConfig, BubbleEntryConfig};
+use crate::festival_reminder::FestivalReminderSettings;
 use serde::{Deserialize, Serialize};
 
 pub const APP_NAME: &str = "小狐桌宠";
@@ -15,6 +16,7 @@ pub struct AppConfig {
     pub speech: SpeechConfig,
     pub health_reminder: HealthReminderConfig,
     pub hunger_reminder: HungerReminderConfig,
+    pub festival_reminders: FestivalReminderSettings,
     pub hide_mode: HideModeConfig,
     pub startup: StartupConfig,
     pub bubble_content: BubbleContentConfig,
@@ -324,6 +326,7 @@ impl AppConfig {
         if self.hunger_reminder.message.trim().is_empty() {
             self.hunger_reminder.message = HungerReminderConfig::default().message;
         }
+        self.festival_reminders = self.festival_reminders.sanitized();
         self.hide_mode.hole_scale = self.hide_mode.hole_scale.clamp(0.5, 2.0);
         self.hide_mode.hole_opacity = self.hide_mode.hole_opacity.clamp(0.2, 1.0);
         if !self.hide_mode.enabled {
@@ -361,6 +364,10 @@ mod tests {
         assert_eq!(config.health_reminder.repeat_count, 4);
         assert_eq!(config.hunger_reminder.interval_minutes, 330);
         assert_eq!(config.hunger_reminder.repeat_count, 4);
+        let birthday = &config.festival_reminders.reminders[0];
+        assert_eq!(birthday.id, "birthday");
+        assert_eq!((birthday.month, birthday.day), (10, 1));
+        assert_eq!((birthday.hour, birthday.minute), (9, 0));
         assert_eq!(config.speech.hover_speech_cooldown_seconds, 30);
         assert_eq!(config.speech.bubble_style, BubbleStyle::WarmCard);
         assert!(config.speech.bubble_show_label);
