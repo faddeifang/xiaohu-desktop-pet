@@ -2,6 +2,7 @@ use crate::bubble_content::{
     BubbleActionBehavior, BubbleEntryConfig, BubbleSizePreset, BubbleTriggerMode, BubbleType,
 };
 use serde::{Deserialize, Serialize};
+#[cfg(not(windows))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const BIRTHDAY_REMINDER_ID: &str = "birthday";
@@ -75,6 +76,10 @@ impl FestivalReminderConfig {
         self.minute = self.minute.min(59);
         self.repeat_after_minutes = self.repeat_after_minutes.clamp(15, 720);
         self
+    }
+
+    pub fn minute_of_day(&self) -> u16 {
+        self.hour as u16 * 60 + self.minute as u16
     }
 
     pub fn to_bubble_entry(&self) -> BubbleEntryConfig {
@@ -151,7 +156,8 @@ impl FestivalReminderSettings {
             .iter()
             .any(|reminder| reminder.id == BIRTHDAY_REMINDER_ID)
         {
-            self.reminders.insert(0, FestivalReminderConfig::birthday());
+            self.reminders
+                .insert(0, FestivalReminderConfig::birthday());
         }
         let mut seen = std::collections::HashSet::new();
         self.reminders
