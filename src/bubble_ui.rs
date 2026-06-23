@@ -136,13 +136,19 @@ pub fn paint_festival_bubble_chrome(
         ui,
         body.left_top() + egui::vec2(18.0, 16.0),
         5.5,
-        with_alpha(Color32::from_rgb(242, 166, 47), alpha * 3 / 4),
+        with_alpha(
+            Color32::from_rgb(242, 166, 47),
+            ((u16::from(alpha) * 3) / 4) as u8,
+        ),
     );
     paint_sparkle(
         ui,
         body.right_top() + egui::vec2(-35.0, 20.0),
         3.8,
-        with_alpha(Color32::from_rgb(235, 127, 105), alpha * 2 / 3),
+        with_alpha(
+            Color32::from_rgb(235, 127, 105),
+            ((u16::from(alpha) * 2) / 3) as u8,
+        ),
     );
     if show_paw_decoration {
         let paw_scale = (body.width() / CARD_WIDTH).clamp(1.0, 1.2);
