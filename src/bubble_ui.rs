@@ -98,6 +98,106 @@ pub fn paint_bubble_chrome(ui: &egui::Ui, rect: egui::Rect, alpha: u8, show_paw_
     }
 }
 
+pub fn paint_festival_bubble_chrome(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    alpha: u8,
+    show_paw_decoration: bool,
+) {
+    let body = bubble_body_rect(rect);
+    let outline = build_bubble_outline(body, BODY_RADIUS, BubbleTail::bottom_right(body));
+    for (offset, divisor) in [(egui::vec2(0.0, 7.0), 9), (egui::vec2(0.0, 3.5), 14)] {
+        paint_outline_fill(
+            ui,
+            &outline
+                .iter()
+                .map(|point| *point + offset)
+                .collect::<Vec<_>>(),
+            Color32::from_rgba_unmultiplied(173, 91, 38, alpha / divisor),
+        );
+    }
+    paint_outline_fill(
+        ui,
+        &outline,
+        with_alpha(Color32::from_rgb(255, 244, 229), alpha),
+    );
+    ui.painter().add(Shape::Path(PathShape {
+        points: outline,
+        closed: true,
+        fill: Color32::TRANSPARENT,
+        stroke: Stroke::new(1.35, with_alpha(Color32::from_rgb(232, 153, 48), alpha)).into(),
+    }));
+    paint_inner_stitch(
+        ui,
+        body.shrink(7.0),
+        with_alpha(Color32::from_rgb(238, 173, 92), alpha / 2),
+    );
+    paint_sparkle(
+        ui,
+        body.left_top() + egui::vec2(18.0, 16.0),
+        5.5,
+        with_alpha(
+            Color32::from_rgb(242, 166, 47),
+            ((u16::from(alpha) * 3) / 4) as u8,
+        ),
+    );
+    paint_sparkle(
+        ui,
+        body.right_top() + egui::vec2(-35.0, 20.0),
+        3.8,
+        with_alpha(
+            Color32::from_rgb(235, 127, 105),
+            ((u16::from(alpha) * 2) / 3) as u8,
+        ),
+    );
+    if show_paw_decoration {
+        let paw_scale = (body.width() / CARD_WIDTH).clamp(1.0, 1.2);
+        paint_paw(
+            ui,
+            egui::pos2(
+                body.left() + 18.0 * paw_scale,
+                body.bottom() - 14.0 * paw_scale,
+            ),
+            16.0 * paw_scale,
+            with_alpha(Color32::from_rgb(235, 153, 76), alpha / 3),
+            with_alpha(Color32::from_rgb(188, 91, 44), alpha / 2),
+        );
+    }
+}
+
+fn paint_sparkle(ui: &egui::Ui, center: egui::Pos2, size: f32, color: Color32) {
+    let stroke = Stroke::new(1.15, color);
+    ui.painter().line_segment(
+        [
+            center - egui::vec2(size, 0.0),
+            center + egui::vec2(size, 0.0),
+        ],
+        stroke,
+    );
+    ui.painter().line_segment(
+        [
+            center - egui::vec2(0.0, size),
+            center + egui::vec2(0.0, size),
+        ],
+        stroke,
+    );
+    let diagonal = size * 0.55;
+    ui.painter().line_segment(
+        [
+            center - egui::vec2(diagonal, diagonal),
+            center + egui::vec2(diagonal, diagonal),
+        ],
+        Stroke::new(0.8, color),
+    );
+    ui.painter().line_segment(
+        [
+            center + egui::vec2(diagonal, -diagonal),
+            center + egui::vec2(-diagonal, diagonal),
+        ],
+        Stroke::new(0.8, color),
+    );
+}
+
 pub fn paint_simple_bubble_chrome(ui: &egui::Ui, outer_rect: egui::Rect, alpha: u8) {
     let visual_rect = simple_bubble_visual_rect(outer_rect);
     let body = body_rect_with_tail_inset(visual_rect, SIMPLE_TAIL_INSET);

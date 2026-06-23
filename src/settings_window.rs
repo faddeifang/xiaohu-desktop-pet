@@ -2,6 +2,9 @@ use crate::bubble_content::{
     BubbleActionBehavior, BubbleContentConfig, BubbleEntryConfig, BubbleSizePreset,
     BubbleTriggerMode, BubbleType,
 };
+use crate::festival_reminder::{
+    is_valid_month_day, max_day_for_month, FestivalReminderConfig, FestivalReminderSettings,
+};
 use crate::settings::{
     AppConfig, BubbleStyle, PetName, APP_DISPLAY_VERSION, APP_NAME, FPS_OPTIONS,
 };
@@ -39,6 +42,7 @@ enum NormalSettingsTab {
 enum AdminSettingsTab {
     #[default]
     Reminders,
+    FestivalReminders,
     Shortcuts,
     BubbleContent,
 }
@@ -84,6 +88,10 @@ pub enum SettingsAction {
     ToggleHideMode,
     TriggerHealthReminder,
     TriggerHungerReminder,
+    PreviewFestivalReminder {
+        config: AppConfig,
+        reminder: FestivalReminderConfig,
+    },
     PreviewBubble {
         config: AppConfig,
         entry: BubbleEntryConfig,
@@ -106,6 +114,7 @@ pub struct SettingsWindow {
     bubble_search: String,
     bubble_filter: Option<BubbleTriggerMode>,
     selected_bubble: usize,
+    selected_festival: usize,
     delete_bubble_confirmation: Option<usize>,
     reset_bubble_confirmation: Option<usize>,
 }
@@ -126,6 +135,7 @@ impl SettingsWindow {
             bubble_search: String::new(),
             bubble_filter: None,
             selected_bubble: 0,
+            selected_festival: 0,
             delete_bubble_confirmation: None,
             reset_bubble_confirmation: None,
         }
@@ -315,6 +325,7 @@ impl SettingsWindow {
             SettingsMode::Admin => {
                 for (tab, label) in [
                     (AdminSettingsTab::Reminders, "提醒设置"),
+                    (AdminSettingsTab::FestivalReminders, "节日提醒"),
                     (AdminSettingsTab::Shortcuts, "快捷键"),
                     (AdminSettingsTab::BubbleContent, "气泡内容管理"),
                 ] {
@@ -354,6 +365,7 @@ impl SettingsWindow {
             },
             SettingsMode::Admin => match self.admin_tab {
                 AdminSettingsTab::Reminders => "提醒设置",
+                AdminSettingsTab::FestivalReminders => "节日提醒",
                 AdminSettingsTab::Shortcuts => "快捷键",
                 AdminSettingsTab::BubbleContent => "气泡内容管理",
             },
@@ -555,6 +567,9 @@ impl SettingsWindow {
                     }
                     changed |= hunger_changed;
                 }
+                (SettingsMode::Admin, _, AdminSettingsTab::FestivalReminders) => {
+                    changed |= self.festival_reminder_editor(ui, action);
+                }
                 (SettingsMode::Normal, NormalSettingsTab::Interaction, _) => {
                     changed |= setting_toggle(
                         ui,
@@ -720,6 +735,189 @@ impl SettingsWindow {
                 });
         }
         changed |= self.bubble_confirmation_windows(ui);
+        changed
+    }
+
+    fn festival_reminder_editor(&mut self, ui: &mut egui::Ui, action: &mut SettingsAction) -> bool {
+        ui.label(
+            RichText::new("在特别的日子里，让小狐送上一份专属祝福。")
+                .size(13.0)
+                .color(MUTED),
+        );
+        ui.label(
+            RichText::new(
+                "可用变量：{pet_name} 表示当前小狐名字，{owner_name} 表示主人名字“十一”。",
+            )
+            .size(12.0)
+            .color(MUTED),
+        );
+        ui.add_space(10.0);
+
+        if self.draft.festival_reminders.reminders.is_empty() {
+            self.draft.festival_reminders = FestivalReminderSettings::default();
+        }
+        self.selected_festival = self.selected_festival.min(
+            self.draft
+                .festival_reminders
+                .reminders
+                .len()
+                .saturating_sub(1),
+        );
+
+        let mut changed = false;
+        let mut request_preview = false;
+        let mut request_save_notice = false;
+
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(220.0, 520.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.label(RichText::new("节日列表").size(17.0).strong().color(BROWN));
+                    ui.add_space(6.0);
+                    for (index, reminder) in
+                        self.draft.festival_reminders.reminders.iter().enumerate()
+                    {
+                        let status = if reminder.enabled {
+                            "已启用"
+                        } else {
+                            "已禁用"
+                        };
+                        let text = format!(
+                            "{}\n{:02}-{:02}  {:02}:{:02} · {}",
+                            reminder.name,
+                            reminder.month,
+                            reminder.day,
+                            reminder.hour,
+                            reminder.minute,
+                            status
+                        );
+                        if ui
+                            .add_sized(
+                                [210.0, 52.0],
+                                egui::SelectableLabel::new(self.selected_festival == index, text),
+                            )
+                            .clicked()
+                        {
+                            self.selected_festival = index;
+                        }
+                    }
+                    ui.add_space(12.0);
+                    info_box(
+                        ui,
+                        "首版内置生日提醒。数据结构已支持后续增加春节、纪念日等项目。",
+                    );
+                },
+            );
+            ui.separator();
+            ui.add_space(10.0);
+            ui.allocate_ui_with_layout(
+                egui::vec2((ui.available_width() - 10.0).max(390.0), 520.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    let reminder =
+                        &mut self.draft.festival_reminders.reminders[self.selected_festival];
+                    ui.label(RichText::new("提醒设置").size(17.0).strong().color(BROWN));
+                    changed |= compact_toggle(ui, "启用状态", &mut reminder.enabled);
+                    compact_text(ui, "唯一 ID", &reminder.id);
+                    changed |= compact_text_edit(ui, "提醒名称", &mut reminder.name, false);
+
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("提醒日期").color(BROWN));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label("日");
+                            let day_changed = ui
+                                .add(egui::DragValue::new(&mut reminder.day).range(1..=31))
+                                .changed();
+                            ui.label("月");
+                            let month_changed = ui
+                                .add(egui::DragValue::new(&mut reminder.month).range(1..=12))
+                                .changed();
+                            if month_changed {
+                                reminder.day = reminder.day.min(max_day_for_month(reminder.month));
+                            }
+                            changed |= month_changed || day_changed;
+                        });
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("提醒时间").color(BROWN));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label("分");
+                            changed |= ui
+                                .add(egui::DragValue::new(&mut reminder.minute).range(0..=59))
+                                .changed();
+                            ui.label("时");
+                            changed |= ui
+                                .add(egui::DragValue::new(&mut reminder.hour).range(0..=23))
+                                .changed();
+                        });
+                    });
+                    changed |=
+                        compact_toggle(ui, "当日再次提醒", &mut reminder.same_day_repeat_enabled);
+                    if reminder.same_day_repeat_enabled {
+                        changed |= compact_drag_u32(
+                            ui,
+                            "再次提醒间隔（分钟）",
+                            &mut reminder.repeat_after_minutes,
+                            15..=720,
+                        );
+                    }
+
+                    ui.add_space(8.0);
+                    ui.label(RichText::new("气泡内容").size(17.0).strong().color(BROWN));
+                    changed |= compact_text_edit(ui, "主文案", &mut reminder.title_text, true);
+                    changed |= compact_text_edit(ui, "副文案", &mut reminder.subtitle_text, true);
+                    changed |=
+                        compact_text_edit(ui, "操作按钮文字", &mut reminder.action_text, false);
+
+                    ui.add_space(10.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if pill_button(ui, "预览气泡", false).clicked() {
+                            request_preview = true;
+                        }
+                        if pill_button(ui, "保存", false).clicked() {
+                            request_save_notice = true;
+                        }
+                    });
+                    ui.label(
+                        RichText::new("生日提醒为内置项目：可以编辑和禁用，但不能删除。")
+                            .size(12.0)
+                            .color(MUTED),
+                    );
+                    if !is_valid_month_day(reminder.month, reminder.day) {
+                        ui.colored_label(Color32::from_rgb(166, 55, 42), "日期无效");
+                    }
+                    if reminder.name.trim().is_empty() || reminder.title_text.trim().is_empty() {
+                        ui.colored_label(
+                            Color32::from_rgb(166, 55, 42),
+                            "提醒名称和主文案不能为空",
+                        );
+                    }
+                },
+            );
+        });
+
+        if request_preview {
+            let reminder = self.draft.festival_reminders.reminders[self.selected_festival]
+                .clone()
+                .sanitized();
+            *action = SettingsAction::PreviewFestivalReminder {
+                config: self.draft.clone().sanitized(),
+                reminder,
+            };
+        }
+        if request_save_notice {
+            let reminder = &self.draft.festival_reminders.reminders[self.selected_festival];
+            if reminder.name.trim().is_empty()
+                || reminder.title_text.trim().is_empty()
+                || !is_valid_month_day(reminder.month, reminder.day)
+            {
+                self.notify("提醒名称、主文案或日期无效，未保存。", true);
+            } else {
+                changed = true;
+                self.notify("节日提醒已保存。", false);
+            }
+        }
         changed
     }
 

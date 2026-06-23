@@ -3,6 +3,9 @@ use crate::autostart;
 use crate::bubble_content::{BubbleRuntimeState, BubbleTriggerMode};
 use crate::config::ConfigStore;
 use crate::dialogue::{DialogueBook, DialogueKind};
+use crate::festival_reminder::{
+    FestivalDue, FestivalReminderConfig, FestivalReminderScheduler, LocalDateTime,
+};
 use crate::hide_mode::{HideAnimation, HideMode};
 use crate::pet_window::{PetInteraction, PetWindowState};
 use crate::scheduler::{ReminderKind, ReminderScheduler};
@@ -51,6 +54,8 @@ pub struct PetApp {
     animations: AnimationSet,
     dialogues: DialogueBook,
     scheduler: ReminderScheduler,
+    festival_scheduler: FestivalReminderScheduler,
+    pending_festival: Option<FestivalDue>,
     pending_health: bool,
     pending_hunger: bool,
     hide_mode: HideMode,
@@ -88,6 +93,8 @@ impl PetApp {
             animations,
             dialogues,
             scheduler: ReminderScheduler::new(),
+            festival_scheduler: FestivalReminderScheduler::default(),
+            pending_festival: None,
             pending_health: false,
             pending_hunger: false,
             pet_window: PetWindowState::new(),
@@ -131,6 +138,11 @@ impl PetApp {
                     BubbleTriggerMode::HungerReminder,
                     BubblePriority::Hunger,
                 );
+            }
+            "festival" => {
+                if let Some(reminder) = self.config.festival_reminders.reminders.first().cloned() {
+                    self.show_festival_reminder(&reminder);
+                }
             }
             "settings" => {
                 self.show_configured_bubble(
@@ -262,6 +274,34 @@ impl PetApp {
         }
     }
 
+    fn show_festival_reminder(&mut self, reminder: &FestivalReminderConfig) -> bool {
+        if !self.config.speech.bubble_enabled {
+            return false;
+        }
+        let entry = self.config.render_bubble_entry(reminder.to_bubble_entry());
+        self.bubble.show_festival_entry(entry)
+    }
+
+    fn process_pending_festival(&mut self, ctx: &egui::Context) {
+        if self.reminder_blocked()
+            || !self.pet_visible
+            || self.hide_mode.is_hidden()
+            || !self.config.speech.bubble_enabled
+        {
+            return;
+        }
+        let Some(due) = self.pending_festival.clone() else {
+            return;
+        };
+        if self.show_festival_reminder(&due.reminder) {
+            self.config.festival_reminders.mark_triggered(&due);
+            self.pending_festival = None;
+            self.save_config();
+            self.resize_for_content(ctx);
+            ctx.request_repaint();
+        }
+    }
+
     fn queue_reminder(&mut self, kind: ReminderKind) {
         match kind {
             ReminderKind::Health => self.pending_health = true,
@@ -363,6 +403,7 @@ impl PetApp {
                 );
                 let previous = self.config.clone();
                 self.config = config;
+                self.festival_scheduler.reset();
                 if old_auto_start != self.config.startup.auto_start {
                     if let Err(err) = autostart::set_auto_start(self.config.startup.auto_start) {
                         eprintln!("failed to change autostart: {err}");
@@ -428,6 +469,8 @@ impl PetApp {
                     .set_hidden_without_animation(self.config.hide_mode.hidden);
                 self.animations.reset();
                 self.scheduler.reset();
+                self.festival_scheduler.reset();
+                self.pending_festival = None;
                 apply_topmost(ctx, self.config.window.always_on_top);
                 self.settings.sync_config(&self.config);
                 self.settings.notify(reset_notice, reset_error);
@@ -457,6 +500,12 @@ impl PetApp {
             }
             SettingsAction::TriggerHungerReminder => {
                 self.trigger_reminder(ctx, ReminderKind::Hunger);
+            }
+            SettingsAction::PreviewFestivalReminder { config, reminder } => {
+                let entry = config.render_bubble_entry(reminder.to_bubble_entry());
+                self.bubble.show_festival_entry(entry);
+                self.resize_for_content(ctx);
+                ctx.request_repaint();
             }
             SettingsAction::PreviewBubble { config, entry } => {
                 self.bubble
@@ -815,6 +864,20 @@ impl eframe::App for PetApp {
         if !self.resizing {
             self.capture_position(ctx);
         }
+        if self.pending_festival.is_none() {
+            self.pending_festival = self
+                .festival_scheduler
+                .take_due(&self.config.festival_reminders, LocalDateTime::now());
+        }
+        if self
+            .config
+            .festival_reminders
+            .reminders
+            .iter()
+            .any(|reminder| reminder.enabled)
+        {
+            ctx.request_repaint_after(Duration::from_secs(30));
+        }
         self.scheduler
             .sync(&self.config.health_reminder, &self.config.hunger_reminder);
         for due in self.scheduler.take_due() {
@@ -838,6 +901,7 @@ impl eframe::App for PetApp {
             .ui(ctx, self.pet_visible, self.hide_mode.is_hidden());
         self.apply_settings_action(ctx, settings_action);
         self.process_pending_reminder(ctx);
+        self.process_pending_festival(ctx);
         self.bubble.update_timeout(&self.config.speech);
         self.resize_for_content(ctx);
 
@@ -1012,6 +1076,7 @@ impl eframe::App for PetApp {
                             }
                         }
                         BubbleAction::RestPet => self.enter_hide_mode(ctx),
+                        BubbleAction::AcknowledgeFestival => {}
                     }
                 });
             });

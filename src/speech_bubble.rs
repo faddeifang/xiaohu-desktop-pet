@@ -21,6 +21,7 @@ pub enum BubbleKind {
     HoverSpeech,
     HealthReminder,
     HungerReminder,
+    FestivalReminder,
     SettingsEntry,
 }
 
@@ -29,6 +30,7 @@ pub enum BubblePriority {
     #[default]
     Ordinary,
     Settings,
+    Festival,
     Health,
     Hunger,
 }
@@ -45,6 +47,7 @@ pub enum BubbleAction {
         reset_timer: bool,
     },
     RestPet,
+    AcknowledgeFestival,
 }
 
 pub struct SpeechBubble {
@@ -114,7 +117,7 @@ impl SpeechBubble {
     }
 
     /// Replaces the visible bubble only when the new message has equal or
-    /// greater priority. Hunger > health > settings > ordinary.
+    /// greater priority. Hunger > health > festival > settings > ordinary.
     #[cfg(test)]
     pub fn show_with_priority(
         &mut self,
@@ -124,6 +127,7 @@ impl SpeechBubble {
         let kind = match priority {
             BubblePriority::Ordinary => BubbleKind::NormalSpeech,
             BubblePriority::Settings => BubbleKind::SettingsEntry,
+            BubblePriority::Festival => BubbleKind::FestivalReminder,
             BubblePriority::Health => BubbleKind::HealthReminder,
             BubblePriority::Hunger => BubbleKind::HungerReminder,
         };
@@ -171,6 +175,17 @@ impl SpeechBubble {
         self.entry = Some(entry.sanitized());
         self.kind = kind;
         self.priority = priority;
+        self.shown_at = Instant::now();
+        true
+    }
+
+    pub fn show_festival_entry(&mut self, entry: BubbleEntryConfig) -> bool {
+        if self.entry.is_some() && BubblePriority::Festival < self.priority {
+            return false;
+        }
+        self.entry = Some(entry.sanitized());
+        self.kind = BubbleKind::FestivalReminder;
+        self.priority = BubblePriority::Festival;
         self.shown_at = Instant::now();
         true
     }
@@ -232,6 +247,7 @@ impl SpeechBubble {
     pub fn update_timeout(&mut self, config: &SpeechConfig) {
         if self.entry.is_some()
             && self.kind != BubbleKind::SettingsEntry
+            && self.kind != BubbleKind::FestivalReminder
             && self.shown_at.elapsed() >= Duration::from_secs(config.bubble_duration_seconds)
         {
             self.hide();
@@ -249,7 +265,7 @@ impl SpeechBubble {
         let Some(entry) = self.entry.clone() else {
             return BubbleAction::None;
         };
-        if config.bubble_style == BubbleStyle::Simple {
+        if config.bubble_style == BubbleStyle::Simple && self.kind != BubbleKind::FestivalReminder {
             return self.simple_ui(ctx, config, pet_rect, entry, low_resource_mode);
         }
 
@@ -287,7 +303,16 @@ impl SpeechBubble {
             .fixed_pos(pos)
             .show(ctx, |ui| {
                 let (card_rect, _) = ui.allocate_exact_size(bubble_size, Sense::hover());
-                bubble_ui::paint_bubble_chrome(ui, card_rect, alpha, entry.show_paw_decoration);
+                if self.kind == BubbleKind::FestivalReminder {
+                    bubble_ui::paint_festival_bubble_chrome(
+                        ui,
+                        card_rect,
+                        alpha,
+                        entry.show_paw_decoration,
+                    );
+                } else {
+                    bubble_ui::paint_bubble_chrome(ui, card_rect, alpha, entry.show_paw_decoration);
+                }
                 let metrics = warm_card_metrics(card_rect);
                 let rects = warm_card_rects(
                     card_rect,
@@ -367,9 +392,14 @@ impl SpeechBubble {
                                 .rounding(12.0),
                             );
                             if response.clicked() {
-                                action = action_from_behavior(&entry);
-                                if entry.action_behavior != BubbleActionBehavior::None {
+                                if self.kind == BubbleKind::FestivalReminder {
+                                    action = BubbleAction::AcknowledgeFestival;
                                     self.hide();
+                                } else {
+                                    action = action_from_behavior(&entry);
+                                    if entry.action_behavior != BubbleActionBehavior::None {
+                                        self.hide();
+                                    }
                                 }
                             }
                         });
