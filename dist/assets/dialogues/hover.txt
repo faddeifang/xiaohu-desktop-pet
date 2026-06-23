@@ -1,0 +1,5 @@
+{owner_name}，今天也要一起加油呀
+工作辛苦啦，{owner_name}要不要休息一下？
+摸摸{pet_name}会开心一点吗？
+{pet_name}会一直陪着{owner_name}的
+{owner_name}，记得喝水呀

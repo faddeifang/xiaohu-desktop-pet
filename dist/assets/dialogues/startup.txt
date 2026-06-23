@@ -1,0 +1,2 @@
+{owner_name}，{pet_name}来陪你啦
+今天也请多关照呀

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小狐气泡预览</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        linear-gradient(45deg, #eee 25%, transparent 25%) 0 0 / 24px 24px,
+        linear-gradient(-45deg, #eee 25%, transparent 25%) 0 12px / 24px 24px,
+        linear-gradient(45deg, transparent 75%, #eee 75%) 12px -12px / 24px 24px,
+        linear-gradient(-45deg, transparent 75%, #eee 75%) -12px 0 / 24px 24px,
+        #fff;
+    }
+
+    .fox-bubble {
+      position: relative;
+      width: min(520px, calc(100vw - 48px));
+      height: 340px;
+      filter: drop-shadow(0 12px 14px rgb(121 68 22 / 18%));
+    }
+
+    .fox-bubble-shape {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .fox-bubble-shape-fill {
+      fill: url("#bubble-fill");
+    }
+
+    .fox-bubble-shape-border {
+      fill: none;
+      stroke: #f59a2f;
+      stroke-width: 3;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .fox-bubble-inner-stitch {
+      fill: none;
+      stroke: #edaa5c;
+      stroke-width: 1.5;
+      stroke-dasharray: 8 8;
+      stroke-linecap: round;
+      opacity: .58;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .fox-bubble-content-layer {
+      position: absolute;
+      inset: 24px 28px 58px;
+      color: #5a2f12;
+    }
+
+    .bubble-header {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .bubble-close {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 48px;
+      height: 48px;
+      border: 1px solid #f7d09e;
+      border-radius: 50%;
+      color: #be5b18;
+      background: #fff8ea;
+      box-shadow: 0 4px 8px rgb(121 68 22 / 18%);
+      font-size: 31px;
+      line-height: 1;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .bubble-message {
+      position: absolute;
+      inset: 0 52px;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      text-align: center;
+      font-size: 29px;
+      font-weight: 800;
+      line-height: 1.45;
+    }
+
+    .bubble-paw {
+      position: absolute;
+      left: 34px;
+      bottom: 64px;
+      width: 58px;
+      opacity: .18;
+    }
+  </style>
+</head>
+<body>
+  <article class="fox-bubble fox-bubble-warm-card" id="bubble">
+    <svg class="fox-bubble-shape" aria-hidden="true">
+      <defs>
+        <linearGradient id="bubble-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fffdf7"/>
+          <stop offset=".58" stop-color="#fff7e9"/>
+          <stop offset="1" stop-color="#ffefd6"/>
+        </linearGradient>
+      </defs>
+      <path class="fox-bubble-shape-fill"/>
+      <path class="fox-bubble-shape-border"/>
+      <path class="fox-bubble-inner-stitch"/>
+    </svg>
+
+    <div class="fox-bubble-content-layer">
+      <header class="bubble-header">
+        <button class="bubble-close" type="button" aria-label="关闭气泡">×</button>
+      </header>
+      <p class="bubble-message">活动一下头部再继续工作呀</p>
+    </div>
+    <img class="bubble-paw" src="assets/ui/paw.png" alt="">
+  </article>
+
+  <script>
+    const bubble = document.querySelector("#bubble");
+    const fill = document.querySelector(".fox-bubble-shape-fill");
+    const border = document.querySelector(".fox-bubble-shape-border");
+    const stitch = document.querySelector(".fox-bubble-inner-stitch");
+
+    function bubblePath(width, height, inset = 2) {
+      const left = inset;
+      const top = inset;
+      const right = width - inset;
+      const bodyBottom = height - 50;
+      const radius = Math.min(34, (right - left) / 5);
+      const tailCenter = right - 94;
+      const tailLeft = tailCenter - 28;
+      const tailRight = tailCenter + 34;
+      const tipX = tailCenter + 2;
+      const tipY = height - inset;
+
+      return [
+        `M ${left + radius} ${top}`,
+        `H ${right - radius}`,
+        `Q ${right} ${top} ${right} ${top + radius}`,
+        `V ${bodyBottom - radius}`,
+        `Q ${right} ${bodyBottom} ${right - radius} ${bodyBottom}`,
+        `H ${tailRight}`,
+        `C ${tailRight - 15} ${bodyBottom + 2}, ${tipX + 20} ${tipY - 10}, ${tipX} ${tipY}`,
+        `C ${tipX - 18} ${tipY - 2}, ${tailLeft + 12} ${bodyBottom + 3}, ${tailLeft} ${bodyBottom}`,
+        `H ${left + radius}`,
+        `Q ${left} ${bodyBottom} ${left} ${bodyBottom - radius}`,
+        `V ${top + radius}`,
+        `Q ${left} ${top} ${left + radius} ${top}`,
+        "Z"
+      ].join(" ");
+    }
+
+    function stitchPath(width, height) {
+      const inset = 18;
+      const right = width - inset;
+      const bottom = height - 68;
+      const radius = 23;
+      const tailCenter = width - 96;
+      return [
+        `M ${inset + radius} ${inset}`,
+        `H ${right - radius}`,
+        `Q ${right} ${inset} ${right} ${inset + radius}`,
+        `V ${bottom - radius}`,
+        `Q ${right} ${bottom} ${right - radius} ${bottom}`,
+        `H ${tailCenter + 40}`,
+        `M ${tailCenter - 40} ${bottom}`,
+        `H ${inset + radius}`,
+        `Q ${inset} ${bottom} ${inset} ${bottom - radius}`,
+        `V ${inset + radius}`,
+        `Q ${inset} ${inset} ${inset + radius} ${inset}`
+      ].join(" ");
+    }
+
+    function updateShape() {
+      const { width, height } = bubble.getBoundingClientRect();
+      const path = bubblePath(width, height);
+      fill.setAttribute("d", path);
+      border.setAttribute("d", path);
+      stitch.setAttribute("d", stitchPath(width, height));
+    }
+
+    new ResizeObserver(updateShape).observe(bubble);
+    updateShape();
+  </script>
+</body>
+</html>

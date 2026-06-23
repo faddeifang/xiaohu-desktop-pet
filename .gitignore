@@ -1,0 +1,17 @@
+﻿/target/
+.env
+.env.*
+*.log
+*.tmp
+*.bak
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+tmp/
+merge-backups/
+rollback-backups/
+runtime-check/
+__pycache__/
+*.pyc
+*.pyo
