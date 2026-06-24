@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const PROGRESS_FILE_NAME: &str = "easter_eggs.json";
-const PROGRESS_VERSION: u32 = 1;
+const PROGRESS_VERSION: u32 = 2;
 
 static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -19,6 +19,8 @@ static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 pub struct EasterEggProgressRecord {
     pub version: u32,
     pub discovered_ids: Vec<String>,
+    #[serde(default)]
+    pub final_reward_shown: bool,
 }
 
 impl Default for EasterEggProgressRecord {
@@ -26,6 +28,7 @@ impl Default for EasterEggProgressRecord {
         Self {
             version: PROGRESS_VERSION,
             discovered_ids: Vec::new(),
+            final_reward_shown: false,
         }
     }
 }
@@ -34,17 +37,20 @@ impl Default for EasterEggProgressRecord {
 pub struct EasterEggProgress {
     version: u32,
     discovered_regular_ids: BTreeSet<String>,
+    final_reward_shown: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EasterEggProgressError {
     InvalidId(String),
+    SaveFailed(String),
 }
 
 impl Display for EasterEggProgressError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidId(id) => write!(f, "invalid easter egg id: {id}"),
+            Self::SaveFailed(message) => write!(f, "failed to save easter egg progress: {message}"),
         }
     }
 }
@@ -155,10 +161,19 @@ impl EasterEggProgress {
         self.discovered_regular_count() == EASTER_EGG_DEFINITIONS.len()
     }
 
+    pub fn final_reward_shown(&self) -> bool {
+        self.final_reward_shown
+    }
+
+    pub fn mark_final_reward_shown(&mut self) {
+        self.final_reward_shown = true;
+    }
+
     fn from_record(record: EasterEggProgressRecord) -> Self {
         let mut progress = Self {
             version: record.version.max(PROGRESS_VERSION),
             discovered_regular_ids: BTreeSet::new(),
+            final_reward_shown: record.final_reward_shown,
         };
         for id in record.discovered_ids {
             let _ = progress.discover(&id);
@@ -170,6 +185,7 @@ impl EasterEggProgress {
         EasterEggProgressRecord {
             version: self.version.max(PROGRESS_VERSION),
             discovered_ids: self.discovered_ids(),
+            final_reward_shown: self.final_reward_shown,
         }
     }
 }

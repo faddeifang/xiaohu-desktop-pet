@@ -3,7 +3,8 @@ use crate::autostart;
 use crate::bubble_content::{BubbleRuntimeState, BubbleTriggerMode};
 use crate::config::ConfigStore;
 use crate::dialogue::{DialogueBook, DialogueKind};
-use crate::easter_egg_progress::{EasterEggProgress, EasterEggProgressStore};
+use crate::easter_egg_progress::EasterEggProgressStore;
+use crate::easter_egg_runtime::{EasterEggFeedback, EasterEggRuntime};
 use crate::festival_reminder::{
     FestivalDue, FestivalReminderConfig, FestivalReminderScheduler, LocalDateTime,
 };
@@ -16,6 +17,7 @@ use crate::speech_bubble::{BubbleAction, BubbleKind, BubblePriority, SpeechBubbl
 use eframe::egui::{self, Color32, Sense};
 #[cfg(windows)]
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -50,9 +52,9 @@ fn resize_handle_rects(image_rect: egui::Rect) -> (egui::Rect, egui::Rect) {
 
 pub struct PetApp {
     store: ConfigStore,
-    easter_egg_store: EasterEggProgressStore,
     config: AppConfig,
-    easter_egg_progress: EasterEggProgress,
+    easter_egg_runtime: EasterEggRuntime,
+    pending_easter_egg_feedbacks: VecDeque<EasterEggFeedback>,
     assets_root: PathBuf,
     animations: AnimationSet,
     dialogues: DialogueBook,
@@ -90,8 +92,7 @@ impl PetApp {
         eprintln!("assets: using {}", assets_root.display());
         let animations = AnimationSet::load(&cc.egui_ctx, &assets_root);
         let dialogues = DialogueBook::load(assets_root.join("dialogues"));
-        let easter_egg_store = EasterEggProgressStore::new();
-        let easter_egg_progress = EasterEggProgress::load(&easter_egg_store);
+        let easter_egg_runtime = EasterEggRuntime::new(EasterEggProgressStore::new());
         let mut app = Self {
             last_known_pos: egui::pos2(config.window.x, config.window.y),
             hide_mode: HideMode::new(config.hide_mode.hidden),
@@ -117,9 +118,9 @@ impl PetApp {
             native_transparency_hwnd: None,
             assets_root,
             store,
-            easter_egg_store,
             config,
-            easter_egg_progress,
+            easter_egg_runtime,
+            pending_easter_egg_feedbacks: VecDeque::new(),
         };
         app.show_configured_bubble(BubbleTriggerMode::StartupGreeting, BubblePriority::Ordinary);
         app.apply_bubble_preview_override();
@@ -174,6 +175,25 @@ impl PetApp {
                 self.store.path().display()
             );
             self.settings.notify(format!("设置保存失败：{err}"), true);
+        }
+    }
+
+    #[allow(dead_code)]
+    fn discover_easter_egg(&mut self, ctx: &egui::Context, id: &str) {
+        match self
+            .easter_egg_runtime
+            .discover_easter_egg(&self.config, id)
+        {
+            Ok(feedbacks) => {
+                if feedbacks.is_empty() {
+                    return;
+                }
+                self.pending_easter_egg_feedbacks.extend(feedbacks);
+                self.process_pending_easter_egg_feedbacks(ctx);
+            }
+            Err(err) => {
+                eprintln!("easter-egg discovery failed for {id}: {err}");
+            }
         }
     }
 
@@ -304,6 +324,28 @@ impl PetApp {
             self.config.festival_reminders.mark_triggered(&due);
             self.pending_festival = None;
             self.save_config();
+            self.resize_for_content(ctx);
+            ctx.request_repaint();
+        }
+    }
+
+    fn process_pending_easter_egg_feedbacks(&mut self, ctx: &egui::Context) {
+        if self.pending_easter_egg_feedbacks.is_empty()
+            || self.reminder_blocked()
+            || !self.pet_visible
+        {
+            return;
+        }
+        let Some(feedback) = self.pending_easter_egg_feedbacks.front() else {
+            return;
+        };
+        let bubble_text = format!("{}\n{}", feedback.title, feedback.dialogue);
+        if self.bubble.show(
+            bubble_text,
+            BubbleKind::NormalSpeech,
+            BubblePriority::Ordinary,
+        ) {
+            self.pending_easter_egg_feedbacks.pop_front();
             self.resize_for_content(ctx);
             ctx.request_repaint();
         }
@@ -907,9 +949,10 @@ impl eframe::App for PetApp {
             ctx,
             self.pet_visible,
             self.hide_mode.is_hidden(),
-            &self.easter_egg_progress,
+            self.easter_egg_runtime.progress(),
         );
         self.apply_settings_action(ctx, settings_action);
+        self.process_pending_easter_egg_feedbacks(ctx);
         self.process_pending_reminder(ctx);
         self.process_pending_festival(ctx);
         self.bubble.update_timeout(&self.config.speech);
@@ -1098,10 +1141,10 @@ impl eframe::App for PetApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_config();
-        if let Err(err) = self.easter_egg_progress.save(&self.easter_egg_store) {
+        if let Err(err) = self.easter_egg_runtime.save_progress() {
             eprintln!(
                 "failed to save easter egg progress to {}: {err}",
-                self.easter_egg_store.path().display()
+                self.easter_egg_runtime.store_path().display()
             );
         }
     }
