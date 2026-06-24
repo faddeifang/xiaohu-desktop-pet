@@ -5,6 +5,7 @@ use crate::config::ConfigStore;
 use crate::dialogue::{DialogueBook, DialogueKind};
 use crate::easter_egg_progress::EasterEggProgressStore;
 use crate::easter_egg_runtime::{EasterEggFeedback, EasterEggRuntime};
+use crate::easter_egg_triggers::EasterEggTriggerState;
 use crate::festival_reminder::{
     FestivalDue, FestivalReminderConfig, FestivalReminderScheduler, LocalDateTime,
 };
@@ -55,6 +56,7 @@ pub struct PetApp {
     config: AppConfig,
     easter_egg_runtime: EasterEggRuntime,
     pending_easter_egg_feedbacks: VecDeque<EasterEggFeedback>,
+    easter_egg_triggers: EasterEggTriggerState,
     assets_root: PathBuf,
     animations: AnimationSet,
     dialogues: DialogueBook,
@@ -121,6 +123,7 @@ impl PetApp {
             config,
             easter_egg_runtime,
             pending_easter_egg_feedbacks: VecDeque::new(),
+            easter_egg_triggers: EasterEggTriggerState::new(),
         };
         app.show_configured_bubble(BubbleTriggerMode::StartupGreeting, BubblePriority::Ordinary);
         app.apply_bubble_preview_override();
@@ -178,7 +181,6 @@ impl PetApp {
         }
     }
 
-    #[allow(dead_code)]
     fn discover_easter_egg(&mut self, ctx: &egui::Context, id: &str) {
         match self
             .easter_egg_runtime
@@ -264,6 +266,8 @@ impl PetApp {
             return;
         }
         self.pet_window.cancel_pointer_gesture();
+        self.easter_egg_triggers.cancel_drag();
+        self.easter_egg_triggers.reset_pointer_tracking();
         self.dragging = false;
         if self.show_configured_bubble(BubbleTriggerMode::SettingsEntry, BubblePriority::Settings) {
             self.resize_for_content(ctx);
@@ -275,6 +279,8 @@ impl PetApp {
         self.bubble.hide();
         self.settings.open(&self.config);
         self.pet_window.cancel_pointer_gesture();
+        self.easter_egg_triggers.cancel_drag();
+        self.easter_egg_triggers.reset_pointer_tracking();
         ctx.request_repaint();
     }
 
@@ -333,6 +339,7 @@ impl PetApp {
         if self.pending_easter_egg_feedbacks.is_empty()
             || self.reminder_blocked()
             || !self.pet_visible
+            || self.bubble.is_visible()
         {
             return;
         }
@@ -791,6 +798,8 @@ impl PetApp {
         self.resize_start_pointer_screen = None;
         self.resize_anchor_bottom_center = None;
         self.pet_window.cancel_pointer_gesture();
+        self.easter_egg_triggers.cancel_drag();
+        self.easter_egg_triggers.reset_pointer_tracking();
         self.dragging = false;
     }
 
@@ -816,6 +825,8 @@ impl PetApp {
             });
             self.dragging = false;
             self.pet_window.cancel_pointer_gesture();
+            self.easter_egg_triggers.cancel_drag();
+            self.easter_egg_triggers.reset_pointer_tracking();
             self.bubble.hide_priority(BubblePriority::Ordinary);
             capture_windows_pointer(frame);
         }
@@ -913,10 +924,21 @@ impl eframe::App for PetApp {
         if !self.resizing {
             self.capture_position(ctx);
         }
+        let local_now = LocalDateTime::now();
         if self.pending_festival.is_none() {
             self.pending_festival = self
                 .festival_scheduler
-                .take_due(&self.config.festival_reminders, LocalDateTime::now());
+                .take_due(&self.config.festival_reminders, local_now);
+        }
+        if !self
+            .easter_egg_runtime
+            .progress()
+            .is_discovered("late_night")
+        {
+            if let Some(id) = self.easter_egg_triggers.check_late_night(local_now) {
+                self.discover_easter_egg(ctx, id);
+            }
+            ctx.request_repaint_after(Duration::from_secs(30));
         }
         if self
             .config
@@ -963,6 +985,8 @@ impl eframe::App for PetApp {
             .show(ctx, |ui| {
                 if !self.pet_visible {
                     self.pet_window.reset_hover();
+                    self.easter_egg_triggers.cancel_drag();
+                    self.easter_egg_triggers.reset_pointer_tracking();
                     ui.allocate_response(ui.available_size(), Sense::hover());
                     return;
                 }
@@ -1069,8 +1093,15 @@ impl eframe::App for PetApp {
                                 self.config.window.allow_drag,
                             )
                         };
+                    let interaction_now = Instant::now();
                     if self.pet_window.drag_started() {
                         self.dragging = true;
+                        self.easter_egg_triggers
+                            .begin_drag(Self::pointer_screen_pos(ctx), interaction_now);
+                    }
+                    if self.dragging {
+                        self.easter_egg_triggers
+                            .update_drag(Self::pointer_screen_pos(ctx));
                     }
                     let hover_entered = self.pet_window.hover_entered();
                     match interaction {
@@ -1091,16 +1122,48 @@ impl eframe::App for PetApp {
                             {
                                 self.toggle_hide_mode(ctx);
                             }
+                            self.discover_easter_egg(ctx, "double_click");
                         }
                         PetInteraction::DragEnd => {
+                            let drag_egg_ids = self.easter_egg_triggers.finish_drag(
+                                Self::pointer_screen_pos(ctx),
+                                interaction_now,
+                            );
                             self.dragging = false;
                             self.capture_position(ctx);
                             self.save_config();
                             if !self.hide_mode.is_hidden() {
                                 self.say(DialogueKind::DragEnd);
                             }
+                            for id in drag_egg_ids {
+                                self.discover_easter_egg(ctx, id);
+                            }
                         }
                     }
+
+                    let pointer_tracking_enabled = !self.dragging
+                        && !self.resizing
+                        && !self.settings.is_open()
+                        && !self.hide_mode.is_hidden()
+                        && !self.hide_mode.is_transitioning()
+                        && !self.animations.is_one_shot_playing();
+                    if pointer_tracking_enabled {
+                        let pointer_pos = ctx.input(|input| input.pointer.hover_pos());
+                        let trigger_ids = self.easter_egg_triggers.update_pointer(
+                            pointer_pos,
+                            image_rect,
+                            interaction_now,
+                        );
+                        if pointer_pos.is_some_and(|pos| image_rect.expand(24.0).contains(pos)) {
+                            ctx.request_repaint_after(Duration::from_millis(50));
+                        }
+                        for id in trigger_ids {
+                            self.discover_easter_egg(ctx, id);
+                        }
+                    } else {
+                        self.easter_egg_triggers.reset_pointer_tracking();
+                    }
+
                     if hover_entered && !settings_right_click {
                         self.trigger_hover_speech();
                     }
