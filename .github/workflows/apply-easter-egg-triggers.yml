@@ -4,22 +4,17 @@ on:
   push:
     branches:
       - feature/easter-eggs-all-triggers
-  pull_request:
-    branches:
-      - main
 
 permissions:
   contents: write
 
 jobs:
   apply-and-verify:
-    if: ${{ !contains(github.event.head_commit.message || '', 'feat: wire all easter egg triggers') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: feature/easter-eggs-all-triggers
 
       - name: Apply deterministic source migration
         run: python tools/apply_easter_egg_trigger_patch.py
