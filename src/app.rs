@@ -3,6 +3,7 @@ use crate::autostart;
 use crate::bubble_content::{BubbleRuntimeState, BubbleTriggerMode};
 use crate::config::ConfigStore;
 use crate::dialogue::{DialogueBook, DialogueKind};
+use crate::easter_egg_progress::{EasterEggProgress, EasterEggProgressStore};
 use crate::festival_reminder::{
     FestivalDue, FestivalReminderConfig, FestivalReminderScheduler, LocalDateTime,
 };
@@ -49,7 +50,9 @@ fn resize_handle_rects(image_rect: egui::Rect) -> (egui::Rect, egui::Rect) {
 
 pub struct PetApp {
     store: ConfigStore,
+    easter_egg_store: EasterEggProgressStore,
     config: AppConfig,
+    easter_egg_progress: EasterEggProgress,
     assets_root: PathBuf,
     animations: AnimationSet,
     dialogues: DialogueBook,
@@ -87,6 +90,8 @@ impl PetApp {
         eprintln!("assets: using {}", assets_root.display());
         let animations = AnimationSet::load(&cc.egui_ctx, &assets_root);
         let dialogues = DialogueBook::load(assets_root.join("dialogues"));
+        let easter_egg_store = EasterEggProgressStore::new();
+        let easter_egg_progress = EasterEggProgress::load(&easter_egg_store);
         let mut app = Self {
             last_known_pos: egui::pos2(config.window.x, config.window.y),
             hide_mode: HideMode::new(config.hide_mode.hidden),
@@ -112,7 +117,9 @@ impl PetApp {
             native_transparency_hwnd: None,
             assets_root,
             store,
+            easter_egg_store,
             config,
+            easter_egg_progress,
         };
         app.show_configured_bubble(BubbleTriggerMode::StartupGreeting, BubblePriority::Ordinary);
         app.apply_bubble_preview_override();
@@ -896,9 +903,12 @@ impl eframe::App for PetApp {
         }
 
         self.update_animation(ctx);
-        let settings_action = self
-            .settings
-            .ui(ctx, self.pet_visible, self.hide_mode.is_hidden());
+        let settings_action = self.settings.ui(
+            ctx,
+            self.pet_visible,
+            self.hide_mode.is_hidden(),
+            &self.easter_egg_progress,
+        );
         self.apply_settings_action(ctx, settings_action);
         self.process_pending_reminder(ctx);
         self.process_pending_festival(ctx);
@@ -1088,6 +1098,12 @@ impl eframe::App for PetApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_config();
+        if let Err(err) = self.easter_egg_progress.save(&self.easter_egg_store) {
+            eprintln!(
+                "failed to save easter egg progress to {}: {err}",
+                self.easter_egg_store.path().display()
+            );
+        }
     }
 }
 

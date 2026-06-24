@@ -108,5 +108,4 @@ pub const FINAL_EGG_DIALOGUE: &str =
 pub const FINAL_EGG_HINT: &str = "集齐所有彩蛋后解锁终极奖励！";
 pub const FINAL_EGG_COLOR_ICON: &[u8] =
     include_bytes!("../assets/eggs/all_easter_eggs_colored.png");
-pub const FINAL_EGG_GREY_ICON: &[u8] =
-    include_bytes!("../assets/eggs/all_easter_eggs_grey.png");
+pub const FINAL_EGG_GREY_ICON: &[u8] = include_bytes!("../assets/eggs/all_easter_eggs_grey.png");
