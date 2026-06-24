@@ -1,23 +1,54 @@
 name: Verify Easter Egg Triggers
 
 on:
-  pull_request:
+  push:
     branches:
-      - main
+      - feature/easter-eggs-all-triggers
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
+    if: ${{ !contains(github.event.head_commit.message, 'ci: record trigger verification') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Format check
-        run: cargo fmt --all -- --check
-      - name: Check all targets
-        run: cargo check --all-targets
-      - name: Test all targets
-        run: cargo test --all-targets
+      - name: Run checks and record result
+        shell: pwsh
+        run: |
+          $fmtOutput = (& cargo fmt --all -- --check 2>&1 | Out-String)
+          $fmtCode = $LASTEXITCODE
+          $checkOutput = (& cargo check --all-targets 2>&1 | Out-String)
+          $checkCode = $LASTEXITCODE
+          $testOutput = (& cargo test --all-targets 2>&1 | Out-String)
+          $testCode = $LASTEXITCODE
+
+          New-Item -ItemType Directory -Force .github/verification | Out-Null
+          @"
+          head=$env:GITHUB_SHA
+          fmt_exit=$fmtCode
+          check_exit=$checkCode
+          test_exit=$testCode
+
+          --- fmt ---
+          $fmtOutput
+          --- check ---
+          $checkOutput
+          --- test ---
+          $testOutput
+          "@ | Set-Content -Encoding utf8 .github/verification/easter-eggs.txt
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/verification/easter-eggs.txt
+          git commit -m "ci: record trigger verification"
+          git push
+
+          if ($fmtCode -ne 0 -or $checkCode -ne 0 -or $testCode -ne 0) {
+            exit 1
+          }
