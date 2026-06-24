@@ -13,6 +13,16 @@ pub const LATE_NIGHT_END_MINUTE: u16 = 5 * 60;
 const GESTURE_TIMEOUT: Duration = Duration::from_millis(650);
 const GESTURE_WINDOW: Duration = Duration::from_secs(5);
 
+const CIRCLE_GAP_GRACE: Duration = Duration::from_millis(1_500);
+const CIRCLE_WINDOW: Duration = Duration::from_secs(8);
+const CIRCLE_MIN_RADIUS: f32 = 0.28;
+const CIRCLE_MAX_RADIUS: f32 = 1.55;
+const CIRCLE_MIN_MOVEMENT: f32 = 0.012;
+const CIRCLE_MIN_TURN: f32 = PI * 1.45;
+const CIRCLE_MIN_PATH_DISTANCE: f32 = 2.6;
+const CIRCLE_MIN_DIRECTIONAL_RATIO: f32 = 0.58;
+const CIRCLE_MIN_SECTORS: u32 = 6;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BodyRegion {
     Ear,
@@ -117,12 +127,30 @@ impl HorizontalMotion {
 #[derive(Clone, Copy, Debug)]
 struct CircleState {
     started_at: Instant,
-    last_at: Instant,
+    last_valid_at: Instant,
+    last_movement_at: Instant,
     last_point: egui::Vec2,
     last_angle: f32,
     signed_angle: f32,
     absolute_angle: f32,
     path_distance: f32,
+    visited_sectors: u8,
+}
+
+impl CircleState {
+    fn new(point: egui::Vec2, angle: f32, now: Instant) -> Self {
+        Self {
+            started_at: now,
+            last_valid_at: now,
+            last_movement_at: now,
+            last_point: point,
+            last_angle: angle,
+            signed_angle: 0.0,
+            absolute_angle: 0.0,
+            path_distance: 0.0,
+            visited_sectors: circle_sector_mask(angle),
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -316,51 +344,60 @@ impl EasterEggTriggerState {
         if self.circle_emitted {
             return None;
         }
-        let Some(point) = point.filter(|point| (0.45..=1.35).contains(&point.length())) else {
-            self.circle = None;
+
+        let Some(point) = point.filter(|point| {
+            (CIRCLE_MIN_RADIUS..=CIRCLE_MAX_RADIUS).contains(&point.length())
+        }) else {
+            if self.circle.is_some_and(|state| {
+                now.saturating_duration_since(state.last_valid_at) > CIRCLE_GAP_GRACE
+                    || now.saturating_duration_since(state.started_at) > CIRCLE_WINDOW
+            }) {
+                self.circle = None;
+            }
             return None;
         };
+
         let angle = point.y.atan2(point.x);
         let Some(mut state) = self.circle.take() else {
-            self.circle = Some(CircleState {
-                started_at: now,
-                last_at: now,
-                last_point: point,
-                last_angle: angle,
-                signed_angle: 0.0,
-                absolute_angle: 0.0,
-                path_distance: 0.0,
-            });
+            self.circle = Some(CircleState::new(point, angle, now));
             return None;
         };
-        if now.saturating_duration_since(state.last_at) > GESTURE_TIMEOUT
-            || now.saturating_duration_since(state.started_at) > GESTURE_WINDOW
+
+        if now.saturating_duration_since(state.started_at) > CIRCLE_WINDOW
+            || now.saturating_duration_since(state.last_movement_at) > CIRCLE_GAP_GRACE
         {
-            self.circle = None;
-            return self.update_circle(Some(point), now);
+            self.circle = Some(CircleState::new(point, angle, now));
+            return None;
         }
+
+        state.last_valid_at = now;
         let movement = (state.last_point - point).length();
-        if movement >= 0.025 {
+        if movement >= CIRCLE_MIN_MOVEMENT {
             let delta = wrapped_angle_delta(state.last_angle, angle);
             state.signed_angle += delta;
             state.absolute_angle += delta.abs();
             state.path_distance += movement;
             state.last_point = point;
             state.last_angle = angle;
-            state.last_at = now;
+            state.last_movement_at = now;
+            state.visited_sectors |= circle_sector_mask(angle);
         }
+
         let directional_ratio = if state.absolute_angle > 0.0 {
             state.signed_angle.abs() / state.absolute_angle
         } else {
             0.0
         };
-        if state.signed_angle.abs() >= PI * 1.8
-            && state.path_distance >= 4.2
-            && directional_ratio >= 0.72
+        if state.signed_angle.abs() >= CIRCLE_MIN_TURN
+            && state.path_distance >= CIRCLE_MIN_PATH_DISTANCE
+            && directional_ratio >= CIRCLE_MIN_DIRECTIONAL_RATIO
+            && state.visited_sectors.count_ones() >= CIRCLE_MIN_SECTORS
         {
             self.circle_emitted = true;
+            self.circle = None;
             return Some("mouse_circle");
         }
+
         self.circle = Some(state);
         None
     }
@@ -423,6 +460,12 @@ fn in_head(point: egui::Pos2) -> bool {
 
 fn ellipse(point: egui::Pos2, x: f32, y: f32, rx: f32, ry: f32) -> bool {
     ((point.x - x) / rx).powi(2) + ((point.y - y) / ry).powi(2) <= 1.0
+}
+
+fn circle_sector_mask(angle: f32) -> u8 {
+    let normalized = ((angle + PI) / (PI * 2.0)).clamp(0.0, 0.999_999);
+    let sector = (normalized * 8.0).floor() as u32;
+    1_u8 << sector
 }
 
 fn wrapped_angle_delta(from: f32, to: f32) -> f32 {
@@ -597,20 +640,68 @@ mod tests {
     }
 
     #[test]
-    fn consistent_circle_triggers_circle_egg() {
+    fn three_quarter_circle_triggers_circle_egg() {
         let mut state = EasterEggTriggerState::new();
         let start = Instant::now();
         let mut found = None;
-        for index in 0..=24 {
+        for index in 0..=18 {
             let angle = index as f32 / 24.0 * PI * 2.0;
             if found.is_none() {
                 found = state.update_circle(
                     Some(egui::vec2(angle.cos() * 0.9, angle.sin() * 0.9)),
-                    later(start, index * 80),
+                    later(start, index * 90),
                 );
             }
         }
         assert_eq!(found, Some("mouse_circle"));
+    }
+
+    #[test]
+    fn brief_gap_does_not_cancel_circle() {
+        let mut state = EasterEggTriggerState::new();
+        let start = Instant::now();
+        let mut found = None;
+        for index in 0..=20 {
+            let now = later(start, index * 90);
+            if index == 8 {
+                assert_eq!(state.update_circle(None, now), None);
+                continue;
+            }
+            let angle = index as f32 / 24.0 * PI * 2.0;
+            if found.is_none() {
+                found = state.update_circle(
+                    Some(egui::vec2(angle.cos() * 0.85, angle.sin() * 0.85)),
+                    now,
+                );
+            }
+        }
+        assert_eq!(found, Some("mouse_circle"));
+    }
+
+    #[test]
+    fn long_pause_resets_circle_progress() {
+        let mut state = EasterEggTriggerState::new();
+        let start = Instant::now();
+        for index in 0..=7 {
+            let angle = index as f32 / 24.0 * PI * 2.0;
+            assert_eq!(
+                state.update_circle(
+                    Some(egui::vec2(angle.cos() * 0.9, angle.sin() * 0.9)),
+                    later(start, index * 90),
+                ),
+                None
+            );
+        }
+        assert_eq!(
+            state.update_circle(
+                Some(egui::vec2(-0.9, 0.0)),
+                later(start, 7 * 90 + 1_501),
+            ),
+            None
+        );
+        assert!(state
+            .circle
+            .is_some_and(|circle| circle.signed_angle.abs() < 0.001));
     }
 
     #[test]
