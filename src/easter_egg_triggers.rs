@@ -73,11 +73,13 @@ impl HorizontalMotion {
     }
 
     fn update(&mut self, x: f32, now: Instant) {
-        if self.last_at.is_some_and(|last| {
-            now.saturating_duration_since(last) > GESTURE_TIMEOUT
-        }) || self.started_at.is_some_and(|start| {
-            now.saturating_duration_since(start) > GESTURE_WINDOW
-        }) {
+        if self
+            .last_at
+            .is_some_and(|last| now.saturating_duration_since(last) > GESTURE_TIMEOUT)
+            || self
+                .started_at
+                .is_some_and(|start| now.saturating_duration_since(start) > GESTURE_WINDOW)
+        {
             self.reset();
         }
         self.last_at = Some(now);
@@ -337,7 +339,7 @@ impl EasterEggTriggerState {
             self.circle = None;
             return self.update_circle(Some(point), now);
         }
-        let movement = state.last_point.distance(point);
+        let movement = (state.last_point - point).length();
         if movement >= 0.025 {
             let delta = wrapped_angle_delta(state.last_angle, angle);
             state.signed_angle += delta;
@@ -499,10 +501,22 @@ mod tests {
 
     #[test]
     fn all_body_regions_have_distinct_hit_targets() {
-        assert_eq!(body_region_at(egui::pos2(0.36, 0.27)), Some(BodyRegion::Ear));
-        assert_eq!(body_region_at(egui::pos2(0.50, 0.68)), Some(BodyRegion::Belly));
-        assert_eq!(body_region_at(egui::pos2(0.20, 0.70)), Some(BodyRegion::Tail));
-        assert_eq!(body_region_at(egui::pos2(0.40, 0.86)), Some(BodyRegion::Paw));
+        assert_eq!(
+            body_region_at(egui::pos2(0.36, 0.27)),
+            Some(BodyRegion::Ear)
+        );
+        assert_eq!(
+            body_region_at(egui::pos2(0.50, 0.68)),
+            Some(BodyRegion::Belly)
+        );
+        assert_eq!(
+            body_region_at(egui::pos2(0.20, 0.70)),
+            Some(BodyRegion::Tail)
+        );
+        assert_eq!(
+            body_region_at(egui::pos2(0.40, 0.86)),
+            Some(BodyRegion::Paw)
+        );
     }
 
     #[test]
@@ -512,7 +526,10 @@ mod tests {
         let point = Some(egui::pos2(0.36, 0.27));
         assert_eq!(state.update_hover(point, start), None);
         assert_eq!(state.update_hover(point, later(start, 1_599)), None);
-        assert_eq!(state.update_hover(point, later(start, 1_600)), Some("hover_ear"));
+        assert_eq!(
+            state.update_hover(point, later(start, 1_600)),
+            Some("hover_ear")
+        );
         assert_eq!(state.update_hover(point, later(start, 4_000)), None);
     }
 
@@ -525,7 +542,10 @@ mod tests {
         state.update_hover(None, later(start, 1_000));
         assert_eq!(state.update_hover(belly, later(start, 1_500)), None);
         assert_eq!(state.update_hover(belly, later(start, 3_000)), None);
-        assert_eq!(state.update_hover(belly, later(start, 3_100)), Some("hover_belly"));
+        assert_eq!(
+            state.update_hover(belly, later(start, 3_100)),
+            Some("hover_belly")
+        );
     }
 
     #[test]
