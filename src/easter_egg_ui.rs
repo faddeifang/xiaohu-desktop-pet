@@ -3,7 +3,7 @@ use crate::easter_egg::{
     FINAL_EGG_GREY_ICON, FINAL_EGG_HINT, FINAL_EGG_NAME,
 };
 use crate::settings::AppConfig;
-use eframe::egui::{self, Color32, RichText, Stroke, TextureHandle};
+use eframe::egui::{self, pos2, Align2, Color32, Rect, RichText, Sense, Stroke, TextureHandle};
 use std::collections::HashSet;
 
 const BROWN: Color32 = Color32::from_rgb(92, 48, 25);
@@ -13,6 +13,10 @@ const ORANGE_LINE: Color32 = Color32::from_rgb(238, 174, 105);
 const CARD_UNLOCKED: Color32 = Color32::from_rgb(255, 247, 232);
 const CARD_LOCKED: Color32 = Color32::from_rgb(245, 241, 235);
 const LOCKED_TEXT: Color32 = Color32::from_rgb(136, 126, 117);
+const PROGRESS_TRACK: Color32 = Color32::from_rgb(248, 228, 197);
+const PROGRESS_TRACK_STROKE: Color32 = Color32::from_rgb(228, 197, 153);
+const REGULAR_ICON_BOX: f32 = 108.0;
+const FINAL_ICON_BOX: f32 = 132.0;
 
 #[derive(Default)]
 pub struct EasterEggGallery {
@@ -105,11 +109,7 @@ impl EasterEggGallery {
                     });
                 });
                 ui.add_space(8.0);
-                ui.add(
-                    egui::ProgressBar::new(progress)
-                        .desired_width(ui.available_width())
-                        .text(format!("收藏进度 {:.0}%", progress * 100.0)),
-                );
+                render_progress_bar(ui, progress);
             });
 
         ui.add_space(14.0);
@@ -184,23 +184,18 @@ fn render_regular_card(
             });
             ui.add_space(5.0);
             ui.vertical_centered(|ui| {
-                if let Some(texture) = texture {
-                    ui.image((texture.id(), egui::vec2(106.0, 106.0)));
-                } else {
-                    ui.allocate_space(egui::vec2(106.0, 106.0));
-                }
+                render_centered_icon(ui, texture, REGULAR_ICON_BOX);
                 ui.add_space(4.0);
                 let name = if unlocked {
                     config.render_dialogue(definition.name)
                 } else {
                     "未发现的彩蛋".to_owned()
                 };
-                ui.label(
-                    RichText::new(name)
-                        .size(17.0)
-                        .strong()
-                        .color(if unlocked { BROWN } else { LOCKED_TEXT }),
-                );
+                ui.label(RichText::new(name).size(17.0).strong().color(if unlocked {
+                    BROWN
+                } else {
+                    LOCKED_TEXT
+                }));
                 ui.add_space(3.0);
                 let description = if unlocked {
                     config.render_dialogue(definition.dialogue)
@@ -209,11 +204,11 @@ fn render_regular_card(
                 };
                 ui.add_sized(
                     [ui.available_width(), 34.0],
-                    egui::Label::new(
-                        RichText::new(description)
-                            .size(12.5)
-                            .color(if unlocked { MUTED } else { LOCKED_TEXT }),
-                    )
+                    egui::Label::new(RichText::new(description).size(12.5).color(if unlocked {
+                        MUTED
+                    } else {
+                        LOCKED_TEXT
+                    }))
                     .wrap(),
                 );
             });
@@ -244,23 +239,18 @@ fn render_final_card(
         .inner_margin(egui::Margin::same(18.0))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                if let Some(texture) = texture {
-                    ui.image((texture.id(), egui::vec2(132.0, 132.0)));
-                } else {
-                    ui.allocate_space(egui::vec2(132.0, 132.0));
-                }
+                render_centered_icon(ui, texture, FINAL_ICON_BOX);
                 ui.add_space(12.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new("全收集彩蛋")
-                                .size(12.0)
-                                .color(if unlocked { MUTED } else { LOCKED_TEXT }),
-                        );
-                        ui.with_layout(
-                            egui::Layout::right_to_left(egui::Align::Center),
-                            |ui| status_badge(ui, unlocked),
-                        );
+                        ui.label(RichText::new("全收集彩蛋").size(12.0).color(if unlocked {
+                            MUTED
+                        } else {
+                            LOCKED_TEXT
+                        }));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            status_badge(ui, unlocked)
+                        });
                     });
                     ui.add_space(8.0);
                     ui.label(
@@ -278,7 +268,11 @@ fn render_final_card(
                                 FINAL_EGG_HINT
                             }))
                             .size(13.0)
-                            .color(if unlocked { MUTED } else { LOCKED_TEXT }),
+                            .color(if unlocked {
+                                MUTED
+                            } else {
+                                LOCKED_TEXT
+                            }),
                         )
                         .wrap(),
                     );
@@ -304,6 +298,52 @@ fn status_badge(ui: &mut egui::Ui, unlocked: bool) {
                     .color(if unlocked { BROWN } else { LOCKED_TEXT }),
             );
         });
+}
+
+fn render_progress_bar(ui: &mut egui::Ui, progress: f32) {
+    let progress = progress.clamp(0.0, 1.0);
+    ui.label(
+        RichText::new(format!("收藏进度 {:.0}%", progress * 100.0))
+            .size(14.0)
+            .strong()
+            .color(BROWN),
+    );
+    ui.add_space(6.0);
+    let desired_size = egui::vec2(ui.available_width(), 16.0);
+    let (rect, _) = ui.allocate_exact_size(desired_size, Sense::hover());
+    let radius = rect.height() * 0.5;
+    ui.painter().rect(
+        rect,
+        radius,
+        PROGRESS_TRACK,
+        Stroke::new(1.0, PROGRESS_TRACK_STROKE),
+    );
+    let fill_width = rect.width() * progress;
+    if fill_width > 0.0 {
+        let fill_rect = Rect::from_min_max(rect.min, pos2(rect.min.x + fill_width, rect.max.y));
+        ui.painter()
+            .rect_filled(fill_rect, fill_width.min(rect.height()) * 0.5, ORANGE);
+    }
+}
+
+fn render_centered_icon(ui: &mut egui::Ui, texture: Option<&TextureHandle>, box_size: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(box_size, box_size), Sense::hover());
+    let Some(texture) = texture else {
+        return;
+    };
+    let texture_size = texture.size_vec2();
+    if texture_size.x <= 0.0 || texture_size.y <= 0.0 {
+        return;
+    }
+    let scale = (box_size / texture_size.x).min(box_size / texture_size.y);
+    let draw_size = texture_size * scale;
+    let image_rect = Align2::CENTER_CENTER.align_size_within_rect(draw_size, rect);
+    ui.painter().image(
+        texture.id(),
+        image_rect,
+        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+        Color32::WHITE,
+    );
 }
 
 fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<TextureHandle> {
