@@ -2,9 +2,9 @@ use crate::easter_egg::{
     EasterEggDefinition, EASTER_EGG_DEFINITIONS, FINAL_EGG_COLOR_ICON, FINAL_EGG_DIALOGUE,
     FINAL_EGG_GREY_ICON, FINAL_EGG_HINT, FINAL_EGG_NAME,
 };
+use crate::easter_egg_progress::EasterEggProgress;
 use crate::settings::AppConfig;
 use eframe::egui::{self, pos2, Align2, Color32, Rect, RichText, Sense, Stroke, TextureHandle};
-use std::collections::HashSet;
 
 const BROWN: Color32 = Color32::from_rgb(92, 48, 25);
 const MUTED: Color32 = Color32::from_rgb(132, 101, 78);
@@ -22,7 +22,6 @@ const FINAL_ICON_BOX: f32 = 132.0;
 pub struct EasterEggGallery {
     regular_textures: Vec<EggTexturePair>,
     final_textures: Option<EggTexturePair>,
-    discovered_ids: HashSet<String>,
 }
 
 struct EggTexturePair {
@@ -57,24 +56,12 @@ impl EasterEggGallery {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn set_discovered<I, S>(&mut self, ids: I)
-    where
-        I: IntoIterator<Item = S>,
-        S: Into<String>,
-    {
-        self.discovered_ids = ids.into_iter().map(Into::into).collect();
-    }
-
-    pub fn ui(&mut self, ui: &mut egui::Ui, config: &AppConfig) {
+    pub fn ui(&mut self, ui: &mut egui::Ui, config: &AppConfig, progress: &EasterEggProgress) {
         self.ensure_textures(ui.ctx());
 
-        let discovered = EASTER_EGG_DEFINITIONS
-            .iter()
-            .filter(|definition| self.discovered_ids.contains(definition.id))
-            .count();
+        let discovered = progress.discovered_regular_count();
         let total = EASTER_EGG_DEFINITIONS.len();
-        let progress = if total == 0 {
+        let completion = if total == 0 {
             0.0
         } else {
             discovered as f32 / total as f32
@@ -109,7 +96,7 @@ impl EasterEggGallery {
                     });
                 });
                 ui.add_space(8.0);
-                render_progress_bar(ui, progress);
+                render_progress_bar(ui, completion);
             });
 
         ui.add_space(14.0);
@@ -117,7 +104,7 @@ impl EasterEggGallery {
             ui.columns(2, |columns| {
                 for (column_index, definition) in row.iter().enumerate() {
                     let index = row_index * 2 + column_index;
-                    let unlocked = self.discovered_ids.contains(definition.id);
+                    let unlocked = progress.is_discovered(definition.id);
                     let texture = self.regular_textures.get(index).and_then(|pair| {
                         if unlocked {
                             pair.colored.as_ref()
@@ -138,7 +125,7 @@ impl EasterEggGallery {
             ui.add_space(12.0);
         }
 
-        let final_unlocked = discovered == total;
+        let final_unlocked = progress.is_discovered(crate::easter_egg::FINAL_EGG_ID);
         let final_texture = self.final_textures.as_ref().and_then(|pair| {
             if final_unlocked {
                 pair.colored.as_ref()

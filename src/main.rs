@@ -6,6 +6,7 @@ mod bubble_ui;
 mod config;
 mod dialogue;
 mod easter_egg;
+mod easter_egg_progress;
 mod easter_egg_ui;
 mod festival_reminder;
 mod hide_mode;

@@ -2,6 +2,7 @@ use crate::bubble_content::{
     BubbleActionBehavior, BubbleContentConfig, BubbleEntryConfig, BubbleSizePreset,
     BubbleTriggerMode, BubbleType,
 };
+use crate::easter_egg_progress::EasterEggProgress;
 use crate::easter_egg_ui::EasterEggGallery;
 use crate::festival_reminder::{
     is_valid_month_day, max_day_for_month, FestivalReminderConfig, FestivalReminderSettings,
@@ -165,7 +166,13 @@ impl SettingsWindow {
         self.notice = Some((message.into(), error));
     }
 
-    pub fn ui(&mut self, ctx: &egui::Context, pet_visible: bool, hidden: bool) -> SettingsAction {
+    pub fn ui(
+        &mut self,
+        ctx: &egui::Context,
+        pet_visible: bool,
+        hidden: bool,
+        easter_egg_progress: &EasterEggProgress,
+    ) -> SettingsAction {
         if !self.open {
             return SettingsAction::None;
         }
@@ -247,8 +254,13 @@ impl SettingsWindow {
                                     egui::ScrollArea::vertical()
                                         .auto_shrink([false, false])
                                         .show(ui, |ui| {
-                                            changed |=
-                                                self.content(ui, pet_visible, hidden, &mut action);
+                                            changed |= self.content(
+                                                ui,
+                                                pet_visible,
+                                                hidden,
+                                                easter_egg_progress,
+                                                &mut action,
+                                            );
                                         });
                                 },
                             );
@@ -359,6 +371,7 @@ impl SettingsWindow {
         ui: &mut egui::Ui,
         pet_visible: bool,
         hidden: bool,
+        easter_egg_progress: &EasterEggProgress,
         action: &mut SettingsAction,
     ) -> bool {
         let mut changed = false;
@@ -562,7 +575,8 @@ impl SettingsWindow {
                     info_box(ui, "提醒设置和快捷键已迁移到管理员设置页。");
                 }
                 (SettingsMode::Normal, NormalSettingsTab::EasterEggs, _) => {
-                    self.easter_egg_gallery.ui(ui, &self.draft);
+                    self.easter_egg_gallery
+                        .ui(ui, &self.draft, easter_egg_progress);
                 }
                 (SettingsMode::Normal, NormalSettingsTab::About, _) => {
                     let version_response = setting_static_interactive(
@@ -611,11 +625,16 @@ impl SettingsWindow {
                             }
                         },
                     );
-                    setting_row(ui, "退出应用", "保存当前位置和当前配置后退出", |ui| {
-                        if pill_button(ui, "退出小狐", true).clicked() {
-                            *action = SettingsAction::Exit;
-                        }
-                    });
+                    setting_row(
+                        ui,
+                        "退出应用",
+                        "保存当前位置和当前配置后退出",
+                        |ui| {
+                            if pill_button(ui, "退出小狐", true).clicked() {
+                                *action = SettingsAction::Exit;
+                            }
+                        },
+                    );
                 }
                 (SettingsMode::Admin, _, AdminSettingsTab::Reminders) => {
                     if let Some(entry) = self.draft.bubble_content.entries.iter().find(|entry| {
