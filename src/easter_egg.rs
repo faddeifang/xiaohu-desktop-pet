@@ -1,8 +1,4 @@
-//! Easter egg definitions and constants.
-//!
-//! Generated file: DO NOT EDIT BY HAND.
-
-use super::*;
+//! Easter egg definitions and icon resources.
 
 #[derive(Clone, Debug)]
 pub struct EasterEggDefinition {
@@ -19,14 +15,14 @@ pub const EASTER_EGG_DEFINITIONS: &[EasterEggDefinition] = &[
         id: "hover_ear",
         name: "灵耳捕风",
         dialogue: "耳朵听得很清楚哦",
-        hint: "小十一的耳朵似乎很灵敏",
+        hint: "{pet_name}的耳朵似乎很灵敏",
         color_icon: include_bytes!("../assets/eggs/hover_ear_colored.png"),
         grey_icon: include_bytes!("../assets/eggs/hover_ear_grey.png"),
     },
     EasterEggDefinition {
         id: "hover_belly",
         name: "肚肚咕噜",
-        dialogue: "小十一好像有一点饿了……",
+        dialogue: "{pet_name}好像有一点饿了……",
         hint: "有时候，肚子也会说话",
         color_icon: include_bytes!("../assets/eggs/hover_belly_colored.png"),
         grey_icon: include_bytes!("../assets/eggs/hover_belly_grey.png"),
@@ -35,7 +31,7 @@ pub const EASTER_EGG_DEFINITIONS: &[EasterEggDefinition] = &[
         id: "long_drag",
         name: "漫长旅途",
         dialogue: "{owner_name}要带{pet_name}去哪里呀？",
-        hint: "带小十一去远一点的地方看看",
+        hint: "带{pet_name}去远一点的地方看看",
         color_icon: include_bytes!("../assets/eggs/long_drag_colored.png"),
         grey_icon: include_bytes!("../assets/eggs/long_drag_grey.png"),
     },
@@ -51,7 +47,7 @@ pub const EASTER_EGG_DEFINITIONS: &[EasterEggDefinition] = &[
         id: "hover_paw",
         name: "握爪约定",
         dialogue: "要和{pet_name}握爪吗？",
-        hint: "试着和小十一打个招呼",
+        hint: "试着和{pet_name}打个招呼",
         color_icon: include_bytes!("../assets/eggs/hover_paw_colored.png"),
         grey_icon: include_bytes!("../assets/eggs/hover_paw_grey.png"),
     },
@@ -67,7 +63,7 @@ pub const EASTER_EGG_DEFINITIONS: &[EasterEggDefinition] = &[
         id: "fast_drag",
         name: "旋风小狐",
         dialogue: "慢一点！{pet_name}要晕啦！",
-        hint: "小十一不喜欢太快的旅行",
+        hint: "{pet_name}不喜欢太快的旅行",
         color_icon: include_bytes!("../assets/eggs/fast_drag_colored.png"),
         grey_icon: include_bytes!("../assets/eggs/fast_drag_grey.png"),
     },
@@ -75,7 +71,7 @@ pub const EASTER_EGG_DEFINITIONS: &[EasterEggDefinition] = &[
         id: "double_click",
         name: "听见呼唤",
         dialogue: "{owner_name}是在叫{pet_name}吗？",
-        hint: "试着认真叫叫小十一",
+        hint: "试着认真叫叫{pet_name}",
         color_icon: include_bytes!("../assets/eggs/double_click_colored.png"),
         grey_icon: include_bytes!("../assets/eggs/double_click_grey.png"),
     },
@@ -99,7 +95,7 @@ pub const EASTER_EGG_DEFINITIONS: &[EasterEggDefinition] = &[
         id: "late_night",
         name: "夜半相伴",
         dialogue: "{owner_name}，还没有睡吗？{pet_name}陪你一会儿",
-        hint: "夜深以后，小十一还醒着吗",
+        hint: "夜深以后，{pet_name}还醒着吗",
         color_icon: include_bytes!("../assets/eggs/late_night_colored.png"),
         grey_icon: include_bytes!("../assets/eggs/late_night_grey.png"),
     },
@@ -107,7 +103,10 @@ pub const EASTER_EGG_DEFINITIONS: &[EasterEggDefinition] = &[
 
 pub const FINAL_EGG_ID: &str = "all_easter_eggs";
 pub const FINAL_EGG_NAME: &str = "最懂{pet_name}的人";
-pub const FINAL_EGG_DIALOGUE: &str = "原来{owner_name}一直都在认真了解{pet_name}呀。以后也请继续陪着{pet_name}吧！";
+pub const FINAL_EGG_DIALOGUE: &str =
+    "原来{owner_name}一直都在认真了解{pet_name}呀。以后也请继续陪着{pet_name}吧！";
 pub const FINAL_EGG_HINT: &str = "集齐所有彩蛋后解锁终极奖励！";
-pub const FINAL_EGG_COLOR_ICON: &[u8] = include_bytes!("../assets/eggs/all_easter_eggs_colored.png");
-pub const FINAL_EGG_GREY_ICON: &[u8] = include_bytes!("../assets/eggs/all_easter_eggs_grey.png");
+pub const FINAL_EGG_COLOR_ICON: &[u8] =
+    include_bytes!("../assets/eggs/all_easter_eggs_colored.png");
+pub const FINAL_EGG_GREY_ICON: &[u8] =
+    include_bytes!("../assets/eggs/all_easter_eggs_grey.png");
