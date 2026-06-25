@@ -18,7 +18,10 @@ impl RgbaImage {
         let pixel_count = (width as usize)
             .checked_mul(height as usize)
             .expect("image dimensions are too large");
-        let mut pixels = Vec::with_capacity(pixel_count * 4);
+        let rgba_len = pixel_count
+            .checked_mul(4)
+            .expect("image dimensions are too large");
+        let mut pixels = Vec::with_capacity(rgba_len);
         for _ in 0..pixel_count {
             pixels.extend_from_slice(&pixel.0);
         }
@@ -197,26 +200,40 @@ fn decode<R: BufRead>(reader: R) -> Result<DynamicImage, ImageError> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn decodes_rgba_png_without_changing_pixels() {
-        let expected = [255, 128, 32, 255, 40, 50, 60, 128];
+    fn encode_png(color_type: png::ColorType, width: u32, height: u32, pixels: &[u8]) -> Vec<u8> {
         let mut encoded = Vec::new();
         {
-            let mut encoder = png::Encoder::new(&mut encoded, 2, 1);
-            encoder.set_color(png::ColorType::Rgba);
+            let mut encoder = png::Encoder::new(&mut encoded, width, height);
+            encoder.set_color(color_type);
             encoder.set_depth(png::BitDepth::Eight);
             let mut writer = encoder.write_header().expect("header should encode");
             writer
-                .write_image_data(&expected)
+                .write_image_data(pixels)
                 .expect("pixels should encode");
         }
+        encoded
+    }
+
+    #[test]
+    fn decodes_rgba_png_without_changing_pixels() {
+        let expected = [255, 128, 32, 255, 40, 50, 60, 128];
+        let encoded = encode_png(png::ColorType::Rgba, 2, 1, &expected);
 
         let decoded = load_from_memory(&encoded)
             .expect("PNG should decode")
             .to_rgba8();
         assert_eq!(decoded.width(), 2);
         assert_eq!(decoded.height(), 1);
-        assert_eq!(decoded.as_raw(), expected);
+        assert_eq!(decoded.as_raw(), &expected);
+    }
+
+    #[test]
+    fn expands_grayscale_png_to_opaque_rgba() {
+        let encoded = encode_png(png::ColorType::Grayscale, 2, 1, &[25, 220]);
+        let decoded = load_from_memory(&encoded)
+            .expect("grayscale PNG should decode")
+            .to_rgba8();
+        assert_eq!(decoded.as_raw(), &[25, 25, 25, 255, 220, 220, 220, 255]);
     }
 
     #[test]
