@@ -1,4 +1,4 @@
-use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Rect, Stroke, Ui};
+use eframe::egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Stroke, Ui};
 
 pub(super) fn paint_backdrop(ui: &Ui, rect: Rect) {
     let painter = ui.painter();
@@ -25,18 +25,52 @@ pub(super) fn paint_backdrop(ui: &Ui, rect: Rect) {
         Color32::from_rgb(247, 214, 162),
         Stroke::new(1.0, Color32::from_rgb(232, 185, 115)),
     );
-    painter.text(
-        pos2(rect.min.x + 12.0, rect.min.y + 12.0),
-        Align2::LEFT_TOP,
-        "\u{2726}",
-        FontId::proportional(18.0),
+
+    paint_sparkle(
+        painter,
+        pos2(rect.min.x + 18.0, rect.min.y + 18.0),
+        8.0,
         Color32::from_rgb(255, 224, 174),
     );
-    painter.text(
-        pos2(rect.max.x - 16.0, rect.min.y + 26.0),
-        Align2::CENTER_TOP,
-        "\u{2726}",
-        FontId::proportional(16.0),
+    paint_sparkle(
+        painter,
+        pos2(rect.max.x - 18.0, rect.min.y + 31.0),
+        7.0,
         Color32::from_rgb(255, 215, 150),
+    );
+}
+
+fn paint_sparkle(painter: &Painter, center: Pos2, radius: f32, color: Color32) {
+    let main = Stroke::new(1.5, color);
+    let minor = Stroke::new(1.0, color);
+    let diagonal = radius * 0.45;
+
+    painter.line_segment(
+        [
+            pos2(center.x, center.y - radius),
+            pos2(center.x, center.y + radius),
+        ],
+        main,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x - radius, center.y),
+            pos2(center.x + radius, center.y),
+        ],
+        main,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x - diagonal, center.y - diagonal),
+            pos2(center.x + diagonal, center.y + diagonal),
+        ],
+        minor,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x + diagonal, center.y - diagonal),
+            pos2(center.x - diagonal, center.y + diagonal),
+        ],
+        minor,
     );
 }
