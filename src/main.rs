@@ -13,7 +13,6 @@ mod easter_egg_ui;
 mod festival_reminder;
 mod hide_mode;
 mod pet_window;
-mod png_image;
 mod scheduler;
 mod settings;
 mod settings_window;
