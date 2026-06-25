@@ -76,13 +76,15 @@ fn remove_baked_checkerboard(image: &mut image::RgbaImage) {
     for y in 0..height {
         for x in 0..width {
             if background[y * width + x] {
-                image.get_pixel_mut(x as u32, y as u32).0[3] = 0;
+                let mut pixel = image.get_pixel(x as u32, y as u32);
+                pixel.0[3] = 0;
+                image.put_pixel(x as u32, y as u32, pixel);
             }
         }
     }
 }
 
-fn is_checkerboard_pixel(pixel: &image::Rgba<u8>) -> bool {
+fn is_checkerboard_pixel(pixel: image::Rgba<u8>) -> bool {
     let [red, green, blue, alpha] = pixel.0;
     if alpha <= 16 {
         return true;
