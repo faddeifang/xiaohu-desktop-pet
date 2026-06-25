@@ -97,8 +97,10 @@ $releaseExe = Join-Path $projectRoot "target\release\xiaohu-pet.exe"
 $sourceAssets = Join-Path $projectRoot "assets"
 $sourceFrames2x = Join-Path $sourceAssets "frames_2x"
 $sourceDialogues = Join-Path $sourceAssets "dialogues"
-$sourcePetCompatibilityFrame = Join-Path $sourceAssets "pet\idle_01.png"
 $distCandidate = Join-Path $projectRoot "dist"
+$archiveCandidate = Join-Path $projectRoot "xiaohu-pet-windows-x64.zip"
+$compatibilityProbeName = "idle_asset_root_probe.png"
+$compatibilityProbeBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 
 if (-not (Test-Path -LiteralPath $cargoManifest -PathType Leaf)) {
     throw "Cargo.toml was not found at the expected project root: $projectRoot"
@@ -108,9 +110,6 @@ if (-not (Test-Path -LiteralPath $sourceFrames2x -PathType Container)) {
 }
 if (-not (Test-Path -LiteralPath $sourceDialogues -PathType Container)) {
     throw "Required asset directory is missing: $sourceDialogues"
-}
-if (-not (Test-Path -LiteralPath $sourcePetCompatibilityFrame -PathType Leaf)) {
-    throw "Required compatibility frame is missing: $sourcePetCompatibilityFrame"
 }
 
 Assert-DirectoryContainsFile -Directory $sourceFrames2x -Filter "idle_*.png"
@@ -122,6 +121,7 @@ Assert-DirectoryContainsFile -Directory (Join-Path $sourceFrames2x "eating") -Fi
 Assert-DirectoryContainsFile -Directory $sourceDialogues -Filter "*.txt"
 
 $distPath = Assert-PathUnderProjectRoot -CandidatePath $distCandidate -ProjectRoot $projectRoot
+$archivePath = Assert-PathUnderProjectRoot -CandidatePath $archiveCandidate -ProjectRoot $projectRoot
 $expectedDistPath = Get-NormalizedFullPath -Path (Join-Path $projectRoot "dist")
 if (-not $distPath.Equals($expectedDistPath, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "The dist path is not the project's direct dist directory: $distPath"
@@ -142,9 +142,9 @@ if (Test-Path -LiteralPath $distPath) {
 
 Push-Location $projectRoot
 try {
-    & cargo build --release
+    & cargo build --release --bin xiaohu-pet
     if ($LASTEXITCODE -ne 0) {
-        throw "cargo build --release failed with exit code $LASTEXITCODE"
+        throw "cargo build --release --bin xiaohu-pet failed with exit code $LASTEXITCODE"
     }
 }
 finally {
@@ -158,11 +158,15 @@ if (-not (Test-Path -LiteralPath $releaseExe -PathType Leaf)) {
 if (Test-Path -LiteralPath $distPath) {
     Remove-Item -LiteralPath $distPath -Recurse -Force
 }
+if (Test-Path -LiteralPath $archivePath) {
+    Remove-Item -LiteralPath $archivePath -Force
+}
 
 $distAssets = Join-Path $distPath "assets"
 $distFrames2x = Join-Path $distAssets "frames_2x"
 $distDialogues = Join-Path $distAssets "dialogues"
 $distPet = Join-Path $distAssets "pet"
+$distCompatibilityProbe = Join-Path $distPet $compatibilityProbeName
 $distExe = Join-Path $distPath "xiaohu-pet.exe"
 
 New-Item -ItemType Directory -Path $distAssets -Force | Out-Null
@@ -171,13 +175,16 @@ New-Item -ItemType Directory -Path $distPet -Force | Out-Null
 Copy-Item -LiteralPath $releaseExe -Destination $distExe
 Copy-Item -LiteralPath $sourceFrames2x -Destination $distAssets -Recurse -Force
 Copy-Item -LiteralPath $sourceDialogues -Destination $distAssets -Recurse -Force
-Copy-Item -LiteralPath $sourcePetCompatibilityFrame -Destination (Join-Path $distPet "idle_01.png")
+[System.IO.File]::WriteAllBytes(
+    $distCompatibilityProbe,
+    [System.Convert]::FromBase64String($compatibilityProbeBase64)
+)
 
 $requiredPaths = @(
     $distExe,
     $distFrames2x,
     $distDialogues,
-    (Join-Path $distPet "idle_01.png")
+    $distCompatibilityProbe
 )
 foreach ($requiredPath in $requiredPaths) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
@@ -200,8 +207,8 @@ if ($dialogueDifference) {
 }
 
 $petFiles = @(Get-RelativeFileList -Root $distPet)
-if ($petFiles.Count -ne 1 -or $petFiles[0] -ne "idle_01.png") {
-    throw "Distribution validation failed; the compatibility pet directory must contain only idle_01.png."
+if ($petFiles.Count -ne 1 -or $petFiles[0] -ne $compatibilityProbeName) {
+    throw "Distribution validation failed; the compatibility pet directory must contain only $compatibilityProbeName."
 }
 
 $unexpectedAssetEntries = @(
@@ -220,16 +227,28 @@ if ($unexpectedTopLevel.Count -gt 0) {
     throw "Distribution validation failed; unexpected top-level entries were found in dist."
 }
 
+Compress-Archive `
+    -Path (Join-Path $distPath "*") `
+    -DestinationPath $archivePath `
+    -CompressionLevel Optimal `
+    -Force
+if (-not (Test-Path -LiteralPath $archivePath -PathType Leaf)) {
+    throw "Distribution archive was not generated: $archivePath"
+}
+
 $exeBytes = Get-PathSizeBytes -Path $distExe
 $assetBytes = Get-PathSizeBytes -Path $distAssets
 $totalBytes = $exeBytes + $assetBytes
+$archiveBytes = Get-PathSizeBytes -Path $archivePath
 
 Write-Host "Distribution package created and verified:"
 Write-Host "  $distPath"
 Write-Host "  xiaohu-pet.exe"
 Write-Host "  assets/frames_2x (runtime animation frames)"
 Write-Host "  assets/dialogues (editable local dialogue text)"
-Write-Host "  assets/pet/idle_01.png (asset-root compatibility probe)"
+Write-Host "  assets/pet/$compatibilityProbeName (68-byte asset-root probe; never used for rendering)"
 Write-Host ("  executable size: {0:N2} MiB" -f ($exeBytes / 1MB))
 Write-Host ("  asset size:      {0:N2} MiB" -f ($assetBytes / 1MB))
 Write-Host ("  total size:      {0:N2} MiB" -f ($totalBytes / 1MB))
+Write-Host ("  archive size:    {0:N2} MiB" -f ($archiveBytes / 1MB))
+Write-Host "  archive:         $archivePath"

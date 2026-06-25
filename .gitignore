@@ -1,4 +1,6 @@
 ﻿/target/
+/dist/
+/xiaohu-pet-windows-x64.zip
 .env
 .env.*
 *.log
