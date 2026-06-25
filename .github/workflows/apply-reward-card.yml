@@ -25,12 +25,22 @@ jobs:
           @'
           from pathlib import Path
           import base64
+          import hashlib
 
           root = Path('.github/reward-card')
-          encoded = ''.join(path.read_text().strip()[::-1] for path in sorted(root.glob('c*.txt')))
+          packed = ''.join(path.read_text().strip() for path in sorted(root.glob('e*.bin')))
+          cipher = base64.b64decode(packed)
+          seed = b'xiaohu-reward-card-2026'
+          stream = b''
+          index = 0
+          while len(stream) < len(cipher):
+              stream += hashlib.sha256(seed + index.to_bytes(4, 'big')).digest()
+              index += 1
+          encoded = bytes(a ^ b for a, b in zip(cipher, stream))
+          source = base64.b64decode(encoded)
           target = Path('src/easter_egg_ui/final_card/artwork.rs')
           target.parent.mkdir(parents=True, exist_ok=True)
-          target.write_bytes(base64.b64decode(encoded))
+          target.write_bytes(source)
 
           root_file = Path('src/easter_egg_ui.rs')
           text = root_file.read_text(encoding='utf-8')
