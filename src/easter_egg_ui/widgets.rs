@@ -1,27 +1,20 @@
 use super::gallery::EggPanelDetail;
 use super::{
-    BROWN, CARD_LOCKED, CARD_UNLOCKED, LOCKED_BADGE, LOCKED_TEXT, MUTED, ORANGE,
-    ORANGE_LIGHT, ORANGE_LINE, PANEL, PROGRESS_TRACK, PROGRESS_TRACK_STROKE,
+    BROWN, CARD_LOCKED, CARD_UNLOCKED, LOCKED_BADGE, LOCKED_TEXT, MUTED, ORANGE, ORANGE_LIGHT,
+    ORANGE_LINE, PANEL, PROGRESS_TRACK, PROGRESS_TRACK_STROKE,
 };
-use crate::easter_egg::{
-    EasterEggDefinition, FINAL_EGG_DIALOGUE, FINAL_EGG_HINT, FINAL_EGG_NAME,
-};
+use crate::easter_egg::{EasterEggDefinition, FINAL_EGG_DIALOGUE, FINAL_EGG_HINT, FINAL_EGG_NAME};
 use crate::settings::AppConfig;
 use eframe::egui::{
-    self, pos2, vec2, Align2, Color32, CursorIcon, Order, Rect, ResizeDirection, RichText,
-    Sense, Stroke, TextureHandle, ViewportCommand,
+    self, pos2, vec2, Align2, Color32, CursorIcon, Order, Rect, ResizeDirection, RichText, Sense,
+    Stroke, TextureHandle, ViewportCommand,
 };
 
 const GRID_ICON_MAX: f32 = 132.0;
 const DETAIL_ICON_MAX: f32 = 240.0;
 const FINAL_ICON_MAX: f32 = 112.0;
 
-pub(super) fn render_header(
-    ui: &mut egui::Ui,
-    discovered: usize,
-    total: usize,
-    completion: f32,
-) {
+pub(super) fn render_header(ui: &mut egui::Ui, discovered: usize, total: usize, completion: f32) {
     egui::Frame::none()
         .fill(Color32::from_rgb(255, 239, 214))
         .rounding(18.0)
@@ -121,13 +114,11 @@ pub(super) fn render_regular_card(
                     "未发现的彩蛋".to_owned()
                 };
                 ui.add(
-                    egui::Label::new(
-                        RichText::new(name).size(17.0).strong().color(if unlocked {
-                            BROWN
-                        } else {
-                            LOCKED_TEXT
-                        }),
-                    )
+                    egui::Label::new(RichText::new(name).size(17.0).strong().color(if unlocked {
+                        BROWN
+                    } else {
+                        LOCKED_TEXT
+                    }))
                     .wrap(),
                 );
             });
@@ -422,10 +413,14 @@ fn status_chip(ui: &mut egui::Ui, unlocked: bool) {
         .inner_margin(egui::Margin::symmetric(12.0, 7.0))
         .show(ui, |ui| {
             ui.label(
-                RichText::new(if unlocked { "已解锁" } else { "尚未解锁" })
-                    .size(13.0)
-                    .strong()
-                    .color(if unlocked { BROWN } else { LOCKED_TEXT }),
+                RichText::new(if unlocked {
+                    "已解锁"
+                } else {
+                    "尚未解锁"
+                })
+                .size(13.0)
+                .strong()
+                .color(if unlocked { BROWN } else { LOCKED_TEXT }),
             );
         });
 }
