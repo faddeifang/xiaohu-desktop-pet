@@ -15,13 +15,6 @@ pub(super) fn render_final_card(
     ratio: f32,
 ) -> egui::Response {
     reward::render_final_card(
-        ui,
-        texture,
-        completed,
-        selected,
-        config,
-        found,
-        total,
-        ratio,
+        ui, texture, completed, selected, config, found, total, ratio,
     )
 }
