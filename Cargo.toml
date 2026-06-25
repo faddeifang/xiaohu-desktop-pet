@@ -8,8 +8,8 @@ license = "MIT"
 [dependencies]
 anyhow = "1.0"
 directories = "5.0"
-eframe = { version = "0.28", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
-egui = "0.28"
+eframe = { version = "0.28", default-features = false, features = ["accesskit", "glow"] }
+egui = { version = "0.28", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png"] }
 rand = "0.8"
 raw-window-handle = "0.6"
