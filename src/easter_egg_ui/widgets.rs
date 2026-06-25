@@ -91,9 +91,13 @@ pub(super) fn render_regular_card(
                 );
                 ui.add_space(2.0);
                 ui.label(
-                    RichText::new(if unlocked { "已发现  ●" } else { "未发现  □" })
-                        .size(11.0)
-                        .color(if unlocked { ORANGE } else { LOCKED_TEXT }),
+                    RichText::new(if unlocked {
+                        "已发现  ●"
+                    } else {
+                        "未发现  □"
+                    })
+                    .size(11.0)
+                    .color(if unlocked { ORANGE } else { LOCKED_TEXT }),
                 );
             });
         });
@@ -201,11 +205,9 @@ pub(super) fn render_final_card(
         .show(ui, |ui| {
             if ui.available_width() >= 520.0 {
                 let gap = 14.0;
-                let text_width = (ui.available_width()
-                    - FINAL_ICON_MAX
-                    - FINAL_STATUS_WIDTH
-                    - gap * 2.0)
-                    .max(240.0);
+                let text_width =
+                    (ui.available_width() - FINAL_ICON_MAX - FINAL_STATUS_WIDTH - gap * 2.0)
+                        .max(240.0);
 
                 ui.horizontal_top(|ui| {
                     render_centered_icon(ui, texture, FINAL_ICON_MAX);
@@ -384,10 +386,14 @@ fn status_chip(ui: &mut egui::Ui, unlocked: bool) {
         .inner_margin(egui::Margin::symmetric(12.0, 7.0))
         .show(ui, |ui| {
             ui.label(
-                RichText::new(if unlocked { "已解锁" } else { "尚未解锁" })
-                    .size(13.0)
-                    .strong()
-                    .color(if unlocked { BROWN } else { LOCKED_TEXT }),
+                RichText::new(if unlocked {
+                    "已解锁"
+                } else {
+                    "尚未解锁"
+                })
+                .size(13.0)
+                .strong()
+                .color(if unlocked { BROWN } else { LOCKED_TEXT }),
             );
         });
 }
