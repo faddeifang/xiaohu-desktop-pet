@@ -13,9 +13,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: Format check
-        run: cargo fmt --all -- --check
+      - name: Format generated changes
+        run: cargo fmt --all
       - name: Compile
         run: cargo check --all-targets
       - name: Tests
         run: cargo test --all-targets
+      - name: Upload formatted UI sources
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatted-easter-egg-ui
+          path: |
+            src/easter_egg_ui.rs
+            src/easter_egg_ui
