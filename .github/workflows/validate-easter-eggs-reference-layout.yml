@@ -25,13 +25,26 @@ jobs:
           if (-not (git diff --quiet)) {
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add src/easter_egg_ui/gallery.rs src/easter_egg_ui/widgets.rs
+            git add src/easter_egg_ui.rs src/easter_egg_ui
             git commit -m "style: format easter egg reference layout"
             git push origin HEAD:feature/easter-eggs-reference-layout
           }
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Compile
-        run: cargo check --all-targets
+        id: compile
+        continue-on-error: true
+        shell: pwsh
+        run: cargo check --all-targets *>&1 | Tee-Object compile.log
+      - name: Upload compile log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: easter-egg-compile-log
+          path: compile.log
+      - name: Stop on compile failure
+        if: steps.compile.outcome == 'failure'
+        shell: pwsh
+        run: exit 1
       - name: Tests
         run: cargo test --all-targets
