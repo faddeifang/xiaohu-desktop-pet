@@ -1,4 +1,5 @@
-use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Rect, Stroke, Ui};
+use super::super::{BROWN, LOCKED_TEXT, ORANGE, ORANGE_LIGHT};
+use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Ui};
 
 pub(super) fn paint_backdrop(ui: &Ui, rect: Rect) {
     let painter = ui.painter();
@@ -39,4 +40,27 @@ pub(super) fn paint_backdrop(ui: &Ui, rect: Rect) {
         FontId::proportional(16.0),
         Color32::from_rgb(255, 215, 150),
     );
+}
+
+pub(super) fn render_gauge(ui: &mut eframe::egui::Ui, found: usize, total: usize, ratio: f32, done: bool) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(format!("{found} / {total}")).size(22.0).strong().color(ORANGE));
+        ui.label(RichText::new("|").size(18.0).color(ORANGE_LIGHT));
+        ui.label(
+            RichText::new(if done {
+                "\u{5df2}\u{5168}\u{90e8}\u{6536}\u{96c6}"
+            } else {
+                "\u{6536}\u{96c6}\u{4e2d}"
+            })
+            .size(15.0)
+            .color(if done { BROWN } else { LOCKED_TEXT }),
+        );
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width().max(80.0), 14.0), Sense::hover());
+        ui.painter().rect(rect, 7.0, Color32::from_rgb(255, 241, 220), Stroke::new(1.0, Color32::from_rgb(240, 201, 148)));
+        let width = rect.width() * ratio.clamp(0.0, 1.0);
+        if width > 0.0 {
+            let fill = Rect::from_min_max(rect.min, pos2(rect.min.x + width, rect.max.y));
+            ui.painter().rect_filled(fill, 7.0, if done { ORANGE } else { ORANGE_LIGHT });
+        }
+    });
 }
