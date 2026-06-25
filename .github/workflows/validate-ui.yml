@@ -3,6 +3,8 @@ name: Validate UI
 on:
   push:
     branches: [feature/easter-eggs-reference-layout]
+  pull_request:
+    branches: [main]
 
 jobs:
   check:
