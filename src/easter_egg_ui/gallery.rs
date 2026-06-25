@@ -1,17 +1,18 @@
 use super::assets::load_texture;
 use super::widgets::{
-    grid_column_count, render_detail_panel, render_final_card, render_header, render_regular_card,
-    render_resize_grip,
+    render_detail_panel, render_final_card, render_header, render_regular_card, render_resize_grip,
 };
 use crate::easter_egg::{
-    final_egg_asset, EasterEggDefinition, EASTER_EGG_DEFINITIONS, FINAL_EGG_DIALOGUE,
-    FINAL_EGG_HINT, FINAL_EGG_ID, FINAL_EGG_NAME,
+    final_egg_asset, EASTER_EGG_DEFINITIONS, FINAL_EGG_DIALOGUE, FINAL_EGG_HINT, FINAL_EGG_ID,
+    FINAL_EGG_NAME,
 };
 use crate::easter_egg_progress::EasterEggProgress;
 use crate::settings::AppConfig;
 use eframe::egui::{self, vec2, TextureHandle};
 
-const SIDE_BY_SIDE_MIN_WIDTH: f32 = 920.0;
+const GRID_COLUMNS: usize = 3;
+const SIDE_BY_SIDE_MIN_WIDTH: f32 = 600.0;
+const PREVIEW_GAP: f32 = 14.0;
 
 #[derive(Default)]
 pub struct EasterEggGallery {
@@ -80,16 +81,16 @@ impl EasterEggGallery {
 
         let available_width = ui.available_width();
         if available_width >= SIDE_BY_SIDE_MIN_WIDTH {
-            let gap = 16.0;
-            let detail_width = (available_width * 0.31).clamp(280.0, 330.0);
-            let grid_width = (available_width - detail_width - gap).max(540.0);
+            let detail_width = (available_width * 0.31).clamp(232.0, 288.0);
+            let grid_width = (available_width - detail_width - PREVIEW_GAP).max(342.0);
+
             ui.horizontal_top(|ui| {
                 ui.allocate_ui_with_layout(
                     vec2(grid_width, 0.0),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| self.render_grid(ui, config, progress),
                 );
-                ui.add_space(gap);
+                ui.add_space(PREVIEW_GAP);
                 ui.allocate_ui_with_layout(
                     vec2(detail_width, 0.0),
                     egui::Layout::top_down(egui::Align::Min),
@@ -136,12 +137,10 @@ impl EasterEggGallery {
     }
 
     fn render_grid(&mut self, ui: &mut egui::Ui, config: &AppConfig, progress: &EasterEggProgress) {
-        let column_count = grid_column_count(ui.available_width());
-
-        for (row_index, row) in EASTER_EGG_DEFINITIONS.chunks(column_count).enumerate() {
-            ui.columns(column_count, |columns| {
+        for (row_index, row) in EASTER_EGG_DEFINITIONS.chunks(GRID_COLUMNS).enumerate() {
+            ui.columns(GRID_COLUMNS, |columns| {
                 for (column_index, definition) in row.iter().enumerate() {
-                    let real_index = row_index * column_count + column_index;
+                    let real_index = row_index * GRID_COLUMNS + column_index;
                     let unlocked = progress.is_discovered(definition.id);
                     let texture = self
                         .regular_textures
@@ -244,6 +243,11 @@ fn default_regular_selection(progress: &EasterEggProgress) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn regular_gallery_uses_three_columns() {
+        assert_eq!(GRID_COLUMNS, 3);
+    }
 
     #[test]
     fn default_selection_prefers_first_discovered_regular_egg() {
