@@ -5,6 +5,7 @@ use crate::settings::AppConfig;
 use eframe::egui::{self, vec2, Color32, RichText, Sense, Stroke, TextureHandle};
 
 const STATUS_WIDTH: f32 = 126.0;
+const STATUS_CONTENT_WIDTH: f32 = STATUS_WIDTH - 28.0;
 
 pub(super) fn render_final_card(
     ui: &mut egui::Ui,
@@ -155,7 +156,7 @@ fn render_status(ui: &mut egui::Ui, done: bool) {
         ))
         .inner_margin(egui::Margin::same(14.0))
         .show(ui, |ui| {
-            ui.set_min_size(vec2(STATUS_WIDTH, 156.0));
+            ui.set_min_size(vec2(STATUS_CONTENT_WIDTH, 128.0));
             ui.vertical_centered(|ui| {
                 ui.label(
                     RichText::new(if done { "\u{2713}" } else { "\u{25a1}" })
