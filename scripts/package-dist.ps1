@@ -180,17 +180,6 @@ Copy-Item -LiteralPath $sourceDialogues -Destination $distAssets -Recurse -Force
     [System.Convert]::FromBase64String($compatibilityProbeBase64)
 )
 
-Push-Location $projectRoot
-try {
-    & cargo run --release --quiet --example png_optimize -- $distFrames2x
-    if ($LASTEXITCODE -ne 0) {
-        throw "lossless PNG optimization failed with exit code $LASTEXITCODE"
-    }
-}
-finally {
-    Pop-Location
-}
-
 $requiredPaths = @(
     $distExe,
     $distFrames2x,
@@ -255,7 +244,7 @@ $archiveBytes = Get-PathSizeBytes -Path $archivePath
 Write-Host "Distribution package created and verified:"
 Write-Host "  $distPath"
 Write-Host "  xiaohu-pet.exe"
-Write-Host "  assets/frames_2x (losslessly optimized runtime animation frames)"
+Write-Host "  assets/frames_2x (runtime animation frames)"
 Write-Host "  assets/dialogues (editable local dialogue text)"
 Write-Host "  assets/pet/$compatibilityProbeName (68-byte asset-root probe; never used for rendering)"
 Write-Host ("  executable size: {0:N2} MiB" -f ($exeBytes / 1MB))
