@@ -52,6 +52,42 @@ function Get-RelativeFileList {
     )
 }
 
+function Assert-DirectoryContainsFile {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Directory,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Filter
+    )
+
+    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) {
+        throw "Required asset directory is missing: $Directory"
+    }
+
+    $match = Get-ChildItem -LiteralPath $Directory -File -Filter $Filter |
+        Select-Object -First 1
+    if ($null -eq $match) {
+        throw "Required asset matching '$Filter' is missing from: $Directory"
+    }
+}
+
+function Get-PathSizeBytes {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        return (Get-Item -LiteralPath $Path).Length
+    }
+
+    return [long](
+        (Get-ChildItem -LiteralPath $Path -File -Recurse |
+            Measure-Object -Property Length -Sum).Sum
+    )
+}
+
 $scriptDirectory = Split-Path -Parent $PSCommandPath
 $projectRoot = (Resolve-Path -LiteralPath (Join-Path $scriptDirectory "..")).Path
 $projectRoot = Get-NormalizedFullPath -Path $projectRoot
@@ -59,19 +95,31 @@ $projectRoot = Get-NormalizedFullPath -Path $projectRoot
 $cargoManifest = Join-Path $projectRoot "Cargo.toml"
 $releaseExe = Join-Path $projectRoot "target\release\xiaohu-pet.exe"
 $sourceAssets = Join-Path $projectRoot "assets"
-$sourcePet = Join-Path $sourceAssets "pet"
+$sourceFrames2x = Join-Path $sourceAssets "frames_2x"
 $sourceDialogues = Join-Path $sourceAssets "dialogues"
+$sourcePetCompatibilityFrame = Join-Path $sourceAssets "pet\idle_01.png"
 $distCandidate = Join-Path $projectRoot "dist"
 
 if (-not (Test-Path -LiteralPath $cargoManifest -PathType Leaf)) {
     throw "Cargo.toml was not found at the expected project root: $projectRoot"
 }
-if (-not (Test-Path -LiteralPath $sourcePet -PathType Container)) {
-    throw "Required asset directory is missing: $sourcePet"
+if (-not (Test-Path -LiteralPath $sourceFrames2x -PathType Container)) {
+    throw "Required asset directory is missing: $sourceFrames2x"
 }
 if (-not (Test-Path -LiteralPath $sourceDialogues -PathType Container)) {
     throw "Required asset directory is missing: $sourceDialogues"
 }
+if (-not (Test-Path -LiteralPath $sourcePetCompatibilityFrame -PathType Leaf)) {
+    throw "Required compatibility frame is missing: $sourcePetCompatibilityFrame"
+}
+
+Assert-DirectoryContainsFile -Directory $sourceFrames2x -Filter "idle_*.png"
+Assert-DirectoryContainsFile -Directory $sourceFrames2x -Filter "hide_*.png"
+Assert-DirectoryContainsFile -Directory $sourceFrames2x -Filter "show_*.png"
+Assert-DirectoryContainsFile -Directory $sourceFrames2x -Filter "hole.png"
+Assert-DirectoryContainsFile -Directory (Join-Path $sourceFrames2x "head_exercise") -Filter "*.png"
+Assert-DirectoryContainsFile -Directory (Join-Path $sourceFrames2x "eating") -Filter "*.png"
+Assert-DirectoryContainsFile -Directory $sourceDialogues -Filter "*.txt"
 
 $distPath = Assert-PathUnderProjectRoot -CandidatePath $distCandidate -ProjectRoot $projectRoot
 $expectedDistPath = Get-NormalizedFullPath -Path (Join-Path $projectRoot "dist")
@@ -112,20 +160,24 @@ if (Test-Path -LiteralPath $distPath) {
 }
 
 $distAssets = Join-Path $distPath "assets"
+$distFrames2x = Join-Path $distAssets "frames_2x"
+$distDialogues = Join-Path $distAssets "dialogues"
+$distPet = Join-Path $distAssets "pet"
 $distExe = Join-Path $distPath "xiaohu-pet.exe"
 
 New-Item -ItemType Directory -Path $distAssets -Force | Out-Null
+New-Item -ItemType Directory -Path $distPet -Force | Out-Null
 
 Copy-Item -LiteralPath $releaseExe -Destination $distExe
-Copy-Item -Path (Join-Path $sourceAssets "*") -Destination $distAssets -Recurse -Force
+Copy-Item -LiteralPath $sourceFrames2x -Destination $distAssets -Recurse -Force
+Copy-Item -LiteralPath $sourceDialogues -Destination $distAssets -Recurse -Force
+Copy-Item -LiteralPath $sourcePetCompatibilityFrame -Destination (Join-Path $distPet "idle_01.png")
 
 $requiredPaths = @(
     $distExe,
-    (Join-Path $distAssets "pet"),
-    (Join-Path $distAssets "dialogues"),
-    (Join-Path $distAssets "frames"),
-    (Join-Path $distAssets "frames_2x"),
-    (Join-Path $distAssets "frames.json")
+    $distFrames2x,
+    $distDialogues,
+    (Join-Path $distPet "idle_01.png")
 )
 foreach ($requiredPath in $requiredPaths) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
@@ -133,11 +185,31 @@ foreach ($requiredPath in $requiredPaths) {
     }
 }
 
-$assetDifference = Compare-Object `
-    -ReferenceObject (Get-RelativeFileList -Root $sourceAssets) `
-    -DifferenceObject (Get-RelativeFileList -Root $distAssets)
-if ($assetDifference) {
-    throw "Distribution validation failed; assets does not match the source file list."
+$framesDifference = Compare-Object `
+    -ReferenceObject (Get-RelativeFileList -Root $sourceFrames2x) `
+    -DifferenceObject (Get-RelativeFileList -Root $distFrames2x)
+if ($framesDifference) {
+    throw "Distribution validation failed; frames_2x does not match the source file list."
+}
+
+$dialogueDifference = Compare-Object `
+    -ReferenceObject (Get-RelativeFileList -Root $sourceDialogues) `
+    -DifferenceObject (Get-RelativeFileList -Root $distDialogues)
+if ($dialogueDifference) {
+    throw "Distribution validation failed; dialogues does not match the source file list."
+}
+
+$petFiles = @(Get-RelativeFileList -Root $distPet)
+if ($petFiles.Count -ne 1 -or $petFiles[0] -ne "idle_01.png") {
+    throw "Distribution validation failed; the compatibility pet directory must contain only idle_01.png."
+}
+
+$unexpectedAssetEntries = @(
+    Get-ChildItem -LiteralPath $distAssets -Force |
+        Where-Object { $_.Name -notin @("frames_2x", "dialogues", "pet") }
+)
+if ($unexpectedAssetEntries.Count -gt 0) {
+    throw "Distribution validation failed; unexpected entries were found under dist/assets."
 }
 
 $unexpectedTopLevel = @(
@@ -148,7 +220,16 @@ if ($unexpectedTopLevel.Count -gt 0) {
     throw "Distribution validation failed; unexpected top-level entries were found in dist."
 }
 
+$exeBytes = Get-PathSizeBytes -Path $distExe
+$assetBytes = Get-PathSizeBytes -Path $distAssets
+$totalBytes = $exeBytes + $assetBytes
+
 Write-Host "Distribution package created and verified:"
 Write-Host "  $distPath"
 Write-Host "  xiaohu-pet.exe"
-Write-Host "  assets (pet, frames, frames_2x, metadata, and dialogues)"
+Write-Host "  assets/frames_2x (runtime animation frames)"
+Write-Host "  assets/dialogues (editable local dialogue text)"
+Write-Host "  assets/pet/idle_01.png (asset-root compatibility probe)"
+Write-Host ("  executable size: {0:N2} MiB" -f ($exeBytes / 1MB))
+Write-Host ("  asset size:      {0:N2} MiB" -f ($assetBytes / 1MB))
+Write-Host ("  total size:      {0:N2} MiB" -f ($totalBytes / 1MB))
