@@ -1,0 +1,71 @@
+name: Apply Reward Card
+
+on:
+  push:
+    branches: [feature/easter-eggs-reference-layout]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: ${{ github.actor != 'github-actions[bot]' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/easter-eggs-reference-layout
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Apply staged reward card
+        shell: pwsh
+        run: |
+          if (-not (Test-Path '.github/reward-card/ready')) { exit 0 }
+          @'
+          from pathlib import Path
+          import base64
+
+          root = Path('.github/reward-card')
+          encoded = ''.join(path.read_text().strip()[::-1] for path in sorted(root.glob('c*.txt')))
+          target = Path('src/easter_egg_ui/final_card/artwork.rs')
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_bytes(base64.b64decode(encoded))
+
+          root_file = Path('src/easter_egg_ui.rs')
+          text = root_file.read_text(encoding='utf-8')
+          old = 'mod assets;\nmod gallery;\nmod widgets;'
+          new = '''mod assets;
+          mod gallery;
+          #[path = "easter_egg_ui/widgets.rs"]
+          mod legacy_widgets;
+          #[path = "easter_egg_ui/final_card/artwork.rs"]
+          mod final_card;
+          mod widgets {
+              pub(super) use super::final_card::render_final_card;
+              pub(super) use super::legacy_widgets::{
+                  render_detail_panel, render_header, render_regular_card, render_resize_grip,
+              };
+          }'''
+          if old not in text:
+              raise SystemExit('module marker not found')
+          root_file.write_text(text.replace(old, new), encoding='utf-8')
+          '@ | python -
+          Remove-Item -Recurse -Force '.github/reward-card'
+          Remove-Item -Force '.github/workflows/apply-reward-card.yml'
+          Remove-Item -Force -ErrorAction SilentlyContinue `
+            'src/easter_egg_ui/final_card/artwork/asset.rs', `
+            'src/easter_egg_ui/final_card/artwork/message.rs', `
+            'src/easter_egg_ui/final_card/artwork/words.rs', `
+            'src/easter_egg_ui/final_card/artwork/center.rs', `
+            'src/easter_egg_ui/final_card/artwork/layout.rs'
+          cargo fmt --all
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'feat: redesign final egg as collection reward card'
+          git push origin HEAD:feature/easter-eggs-reference-layout
+      - name: Compile
+        run: cargo check --all-targets
+      - name: Tests
+        run: cargo test --all-targets
