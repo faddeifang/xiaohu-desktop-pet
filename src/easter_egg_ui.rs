@@ -14,7 +14,14 @@ pub(super) const PROGRESS_TRACK: Color32 = Color32::from_rgb(248, 228, 197);
 pub(super) const PROGRESS_TRACK_STROKE: Color32 = Color32::from_rgb(228, 197, 153);
 
 mod assets;
+mod final_card;
 mod gallery;
-mod widgets;
+mod legacy;
+mod widgets {
+    pub(super) use super::final_card::render_final_card;
+    pub(super) use super::legacy::{
+        render_detail_panel, render_header, render_regular_card, render_resize_grip,
+    };
+}
 
 pub use gallery::EasterEggGallery;
