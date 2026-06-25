@@ -98,6 +98,15 @@ fn is_checkerboard_pixel(pixel: image::Rgba<u8>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::easter_egg::EASTER_EGG_DEFINITIONS;
+
+    #[test]
+    fn decode_accepts_real_embedded_png() {
+        let asset = EASTER_EGG_DEFINITIONS[0].colored_asset();
+        let image = decode_color_image(asset).expect("embedded easter egg PNG should decode");
+        assert!(image.size[0] > 0);
+        assert!(image.size[1] > 0);
+    }
 
     #[test]
     fn decode_rejects_invalid_png_bytes_without_panicking() {
