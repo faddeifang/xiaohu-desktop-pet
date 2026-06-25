@@ -2,7 +2,9 @@ use super::super::{BROWN, LOCKED_TEXT, MUTED, ORANGE, ORANGE_LIGHT, ORANGE_LINE}
 use super::artwork::{render_artwork, ARTWORK_SIZE};
 use crate::easter_egg::{FINAL_EGG_DIALOGUE, FINAL_EGG_HINT, FINAL_EGG_NAME};
 use crate::settings::AppConfig;
-use eframe::egui::{self, vec2, Color32, RichText, Sense, Stroke, TextureHandle};
+use eframe::egui::{
+    self, pos2, vec2, Color32, Painter, Pos2, Rect, RichText, Sense, Stroke, TextureHandle,
+};
 
 const STATUS_WIDTH: f32 = 126.0;
 const STATUS_CONTENT_WIDTH: f32 = STATUS_WIDTH - 28.0;
@@ -87,7 +89,7 @@ fn render_center(
             .strong()
             .color(ORANGE),
         );
-        ui.label(RichText::new("\u{2726}").size(18.0).color(ORANGE_LIGHT));
+        render_sparkle_icon(ui, 18.0, ORANGE_LIGHT);
     });
     ui.add_space(10.0);
     ui.label(
@@ -158,11 +160,7 @@ fn render_status(ui: &mut egui::Ui, done: bool) {
         .show(ui, |ui| {
             ui.set_min_size(vec2(STATUS_CONTENT_WIDTH, 128.0));
             ui.vertical_centered(|ui| {
-                ui.label(
-                    RichText::new(if done { "\u{2713}" } else { "\u{25a1}" })
-                        .size(28.0)
-                        .color(if done { ORANGE } else { LOCKED_TEXT }),
-                );
+                render_status_icon(ui, done);
                 ui.label(
                     RichText::new(if done {
                         "\u{5df2}\u{89e3}\u{9501}"
@@ -185,4 +183,74 @@ fn render_status(ui: &mut egui::Ui, done: bool) {
                 );
             });
         });
+}
+
+fn render_sparkle_icon(ui: &mut egui::Ui, size: f32, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
+    paint_sparkle(ui.painter(), rect.center(), size * 0.38, color);
+}
+
+fn render_status_icon(ui: &mut egui::Ui, done: bool) {
+    let (rect, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
+    let color = if done { ORANGE } else { LOCKED_TEXT };
+    let icon_rect = Rect::from_center_size(rect.center(), vec2(30.0, 30.0));
+    let painter = ui.painter();
+
+    painter.rect(
+        icon_rect,
+        2.0,
+        Color32::TRANSPARENT,
+        Stroke::new(2.0, color),
+    );
+
+    if done {
+        let left = pos2(icon_rect.left() + 7.0, icon_rect.center().y);
+        let middle = pos2(icon_rect.center().x - 1.0, icon_rect.bottom() - 8.0);
+        let right = pos2(icon_rect.right() - 6.0, icon_rect.top() + 8.0);
+        painter.line_segment([left, middle], Stroke::new(2.4, color));
+        painter.line_segment([middle, right], Stroke::new(2.4, color));
+    } else {
+        painter.line_segment(
+            [
+                pos2(icon_rect.left() + 8.0, icon_rect.center().y),
+                pos2(icon_rect.right() - 8.0, icon_rect.center().y),
+            ],
+            Stroke::new(2.0, color),
+        );
+    }
+}
+
+fn paint_sparkle(painter: &Painter, center: Pos2, radius: f32, color: Color32) {
+    let main = Stroke::new(1.5, color);
+    let minor = Stroke::new(1.0, color);
+    let diagonal = radius * 0.45;
+
+    painter.line_segment(
+        [
+            pos2(center.x, center.y - radius),
+            pos2(center.x, center.y + radius),
+        ],
+        main,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x - radius, center.y),
+            pos2(center.x + radius, center.y),
+        ],
+        main,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x - diagonal, center.y - diagonal),
+            pos2(center.x + diagonal, center.y + diagonal),
+        ],
+        minor,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x + diagonal, center.y - diagonal),
+            pos2(center.x - diagonal, center.y + diagonal),
+        ],
+        minor,
+    );
 }
