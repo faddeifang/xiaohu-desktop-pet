@@ -10,9 +10,9 @@ use eframe::egui::{
     Stroke, TextureHandle, ViewportCommand,
 };
 
-const GRID_ICON_MAX: f32 = 104.0;
-const DETAIL_ICON_MAX: f32 = 214.0;
-const FINAL_ICON_MAX: f32 = 98.0;
+const GRID_ICON_MAX: f32 = 92.0;
+const DETAIL_ICON_MAX: f32 = 184.0;
+const FINAL_ICON_MAX: f32 = 94.0;
 const DETAIL_MIN_HEIGHT: f32 = 500.0;
 
 pub(super) fn render_header(ui: &mut egui::Ui, discovered: usize, total: usize, completion: f32) {
@@ -61,37 +61,37 @@ pub(super) fn render_regular_card(
         Stroke::new(1.0, Color32::from_rgb(210, 202, 194))
     };
 
-    let outer_width = ui.available_width().max(100.0);
-    let content_width = (outer_width - 20.0).max(80.0);
-    let icon_box = (content_width - 12.0).clamp(66.0, GRID_ICON_MAX);
+    let outer_width = ui.available_width().max(86.0);
+    let content_width = (outer_width - 16.0).max(66.0);
+    let icon_box = (content_width - 10.0).clamp(54.0, GRID_ICON_MAX);
     let inner = egui::Frame::none()
         .fill(if unlocked { CARD_UNLOCKED } else { CARD_LOCKED })
-        .rounding(15.0)
+        .rounding(14.0)
         .stroke(stroke)
-        .inner_margin(egui::Margin::same(10.0))
+        .inner_margin(egui::Margin::same(8.0))
         .show(ui, |ui| {
             ui.set_width(content_width);
-            ui.set_min_height(icon_box + 58.0);
+            ui.set_min_height(icon_box + 52.0);
             ui.vertical_centered(|ui| {
                 render_centered_icon(ui, texture, icon_box);
-                ui.add_space(5.0);
+                ui.add_space(4.0);
                 let name = if unlocked {
                     config.render_dialogue(definition.name)
                 } else {
                     "神秘彩蛋".to_owned()
                 };
                 ui.add(
-                    egui::Label::new(RichText::new(name).size(15.0).strong().color(if unlocked {
+                    egui::Label::new(RichText::new(name).size(14.0).strong().color(if unlocked {
                         BROWN
                     } else {
                         LOCKED_TEXT
                     }))
                     .wrap(),
                 );
-                ui.add_space(3.0);
+                ui.add_space(2.0);
                 ui.label(
                     RichText::new(if unlocked { "已发现  ●" } else { "未发现  □" })
-                        .size(11.5)
+                        .size(11.0)
                         .color(if unlocked { ORANGE } else { LOCKED_TEXT }),
                 );
             });
@@ -111,50 +111,50 @@ pub(super) fn render_regular_card(
 pub(super) fn render_detail_panel(ui: &mut egui::Ui, detail: &EggPanelDetail<'_>) {
     egui::Frame::none()
         .fill(PANEL)
-        .rounding(20.0)
+        .rounding(18.0)
         .stroke(Stroke::new(1.0, ORANGE_LINE))
-        .inner_margin(egui::Margin::same(18.0))
+        .inner_margin(egui::Margin::same(14.0))
         .show(ui, |ui| {
             ui.set_min_height(DETAIL_MIN_HEIGHT);
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(&detail.subtitle)
-                        .size(12.0)
+                        .size(11.5)
                         .color(if detail.unlocked { MUTED } else { LOCKED_TEXT }),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     status_badge(ui, detail.unlocked);
                 });
             });
-            ui.add_space(12.0);
+            ui.add_space(10.0);
             ui.vertical_centered(|ui| {
                 let icon_box = ui.available_width().min(DETAIL_ICON_MAX);
                 render_centered_icon(ui, detail.texture, icon_box);
             });
-            ui.add_space(12.0);
+            ui.add_space(10.0);
             ui.add(
                 egui::Label::new(
                     RichText::new(&detail.title)
-                        .size(24.0)
+                        .size(22.0)
                         .strong()
                         .color(if detail.unlocked { BROWN } else { LOCKED_TEXT }),
                 )
                 .wrap(),
             );
-            ui.add_space(10.0);
+            ui.add_space(8.0);
             ui.add(
                 egui::Label::new(
                     RichText::new(&detail.description)
-                        .size(13.5)
+                        .size(13.0)
                         .color(if detail.unlocked { MUTED } else { LOCKED_TEXT }),
                 )
                 .wrap(),
             );
-            ui.add_space(16.0);
+            ui.add_space(14.0);
             ui.separator();
-            ui.add_space(12.0);
-            ui.label(RichText::new("提示信息").size(13.0).strong().color(BROWN));
-            ui.add_space(6.0);
+            ui.add_space(10.0);
+            ui.label(RichText::new("提示信息").size(12.5).strong().color(BROWN));
+            ui.add_space(5.0);
             ui.add(
                 egui::Label::new(
                     RichText::new(if detail.unlocked {
@@ -162,7 +162,7 @@ pub(super) fn render_detail_panel(ui: &mut egui::Ui, detail: &EggPanelDetail<'_>
                     } else {
                         "未发现的彩蛋会保留线索，继续和小狐互动看看吧。"
                     })
-                    .size(12.5)
+                    .size(12.0)
                     .color(if detail.unlocked { MUTED } else { LOCKED_TEXT }),
                 )
                 .wrap(),
@@ -337,11 +337,11 @@ fn status_badge(ui: &mut egui::Ui, unlocked: bool) {
             LOCKED_BADGE
         })
         .rounding(10.0)
-        .inner_margin(egui::Margin::symmetric(8.0, 3.0))
+        .inner_margin(egui::Margin::symmetric(7.0, 3.0))
         .show(ui, |ui| {
             ui.label(
                 RichText::new(if unlocked { "已发现" } else { "未发现" })
-                    .size(11.0)
+                    .size(10.5)
                     .strong()
                     .color(if unlocked { ORANGE } else { LOCKED_TEXT }),
             );
