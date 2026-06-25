@@ -11,8 +11,10 @@ use crate::settings::AppConfig;
 use eframe::egui::{self, vec2, TextureHandle};
 
 const GRID_COLUMNS: usize = 3;
-const SIDE_BY_SIDE_MIN_WIDTH: f32 = 600.0;
-const PREVIEW_GAP: f32 = 14.0;
+const SIDE_BY_SIDE_MIN_WIDTH: f32 = 480.0;
+const PREVIEW_GAP: f32 = 12.0;
+const MIN_GRID_WIDTH: f32 = 294.0;
+const MIN_PREVIEW_WIDTH: f32 = 168.0;
 
 #[derive(Default)]
 pub struct EasterEggGallery {
@@ -81,8 +83,12 @@ impl EasterEggGallery {
 
         let available_width = ui.available_width();
         if available_width >= SIDE_BY_SIDE_MIN_WIDTH {
-            let detail_width = (available_width * 0.31).clamp(232.0, 288.0);
-            let grid_width = (available_width - detail_width - PREVIEW_GAP).max(342.0);
+            let max_preview_width =
+                (available_width - PREVIEW_GAP - MIN_GRID_WIDTH).max(MIN_PREVIEW_WIDTH);
+            let detail_width = (available_width * 0.29)
+                .clamp(MIN_PREVIEW_WIDTH, 252.0)
+                .min(max_preview_width);
+            let grid_width = (available_width - detail_width - PREVIEW_GAP).max(MIN_GRID_WIDTH);
 
             ui.horizontal_top(|ui| {
                 ui.allocate_ui_with_layout(
