@@ -1,4 +1,4 @@
-use super::super::{BROWN, LOCKED_TEXT, ORANGE, ORANGE_LIGHT};
+use super::super::{BROWN, LOCKED_TEXT, MUTED, ORANGE, ORANGE_LIGHT};
 use crate::easter_egg::FINAL_EGG_NAME;
 use crate::settings::AppConfig;
 use eframe::egui::{self, RichText};
@@ -19,5 +19,16 @@ pub(super) fn render_title(ui: &mut egui::Ui, completed: bool, config: &AppConfi
             .size(28.0)
             .strong()
             .color(if completed { BROWN } else { LOCKED_TEXT }),
+    );
+}
+
+pub(super) fn render_body(ui: &mut egui::Ui, body: String, completed: bool) {
+    ui.add(
+        egui::Label::new(
+            RichText::new(body)
+                .size(14.5)
+                .color(if completed { MUTED } else { LOCKED_TEXT }),
+        )
+        .wrap(),
     );
 }
