@@ -76,13 +76,15 @@ fn remove_baked_checkerboard(image: &mut image::RgbaImage) {
     for y in 0..height {
         for x in 0..width {
             if background[y * width + x] {
-                image.get_pixel_mut(x as u32, y as u32).0[3] = 0;
+                let mut pixel = image.get_pixel(x as u32, y as u32);
+                pixel.0[3] = 0;
+                image.put_pixel(x as u32, y as u32, pixel);
             }
         }
     }
 }
 
-fn is_checkerboard_pixel(pixel: &image::Rgba<u8>) -> bool {
+fn is_checkerboard_pixel(pixel: image::Rgba<u8>) -> bool {
     let [red, green, blue, alpha] = pixel.0;
     if alpha <= 16 {
         return true;
@@ -96,6 +98,15 @@ fn is_checkerboard_pixel(pixel: &image::Rgba<u8>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::easter_egg::EASTER_EGG_DEFINITIONS;
+
+    #[test]
+    fn decode_accepts_real_embedded_png() {
+        let asset = EASTER_EGG_DEFINITIONS[0].colored_asset();
+        let image = decode_color_image(asset).expect("embedded easter egg PNG should decode");
+        assert!(image.size[0] > 0);
+        assert!(image.size[1] > 0);
+    }
 
     #[test]
     fn decode_rejects_invalid_png_bytes_without_panicking() {
