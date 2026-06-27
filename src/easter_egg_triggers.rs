@@ -255,11 +255,7 @@ impl EasterEggTriggerState {
         is_late_night(now.hour, now.minute).then_some("late_night")
     }
 
-    fn update_hover(
-        &mut self,
-        point: Option<egui::Pos2>,
-        now: Instant,
-    ) -> Option<&'static str> {
+    fn update_hover(&mut self, point: Option<egui::Pos2>, now: Instant) -> Option<&'static str> {
         let Some(region) = point.and_then(body_region_at) else {
             self.hover = None;
             return None;
@@ -288,11 +284,7 @@ impl EasterEggTriggerState {
         }
     }
 
-    fn update_head_pat(
-        &mut self,
-        point: Option<egui::Pos2>,
-        now: Instant,
-    ) -> Option<&'static str> {
+    fn update_head_pat(&mut self, point: Option<egui::Pos2>, now: Instant) -> Option<&'static str> {
         if self.head_pat_emitted {
             return None;
         }
@@ -313,17 +305,13 @@ impl EasterEggTriggerState {
         None
     }
 
-    fn update_wave(
-        &mut self,
-        point: Option<egui::Pos2>,
-        now: Instant,
-    ) -> Option<&'static str> {
+    fn update_wave(&mut self, point: Option<egui::Pos2>, now: Instant) -> Option<&'static str> {
         if self.wave_emitted {
             return None;
         }
-        let Some(point) = point.filter(|point| {
-            (-0.08..=1.08).contains(&point.x) && (0.20..=0.60).contains(&point.y)
-        }) else {
+        let Some(point) = point
+            .filter(|point| (-0.08..=1.08).contains(&point.x) && (0.20..=0.60).contains(&point.y))
+        else {
             self.wave.reset();
             return None;
         };
@@ -336,18 +324,14 @@ impl EasterEggTriggerState {
         None
     }
 
-    fn update_circle(
-        &mut self,
-        point: Option<egui::Vec2>,
-        now: Instant,
-    ) -> Option<&'static str> {
+    fn update_circle(&mut self, point: Option<egui::Vec2>, now: Instant) -> Option<&'static str> {
         if self.circle_emitted {
             return None;
         }
 
-        let Some(point) = point.filter(|point| {
-            (CIRCLE_MIN_RADIUS..=CIRCLE_MAX_RADIUS).contains(&point.length())
-        }) else {
+        let Some(point) =
+            point.filter(|point| (CIRCLE_MIN_RADIUS..=CIRCLE_MAX_RADIUS).contains(&point.length()))
+        else {
             if self.circle.is_some_and(|state| {
                 now.saturating_duration_since(state.last_valid_at) > CIRCLE_GAP_GRACE
                     || now.saturating_duration_since(state.started_at) > CIRCLE_WINDOW
@@ -415,7 +399,7 @@ pub fn is_fast_drag(distance: f32, duration: Duration) -> bool {
 
 pub fn is_late_night(hour: u8, minute: u8) -> bool {
     let minute_of_day = hour.min(23) as u16 * 60 + minute.min(59) as u16;
-    minute_of_day >= LATE_NIGHT_START_MINUTE || minute_of_day < LATE_NIGHT_END_MINUTE
+    !(LATE_NIGHT_END_MINUTE..LATE_NIGHT_START_MINUTE).contains(&minute_of_day)
 }
 
 fn normalize_in_rect(pos: egui::Pos2, rect: egui::Rect) -> Option<egui::Pos2> {
@@ -436,18 +420,13 @@ fn normalize_around_center(pos: egui::Pos2, rect: egui::Rect) -> egui::Vec2 {
 }
 
 fn body_region_at(point: egui::Pos2) -> Option<BodyRegion> {
-    if ellipse(point, 0.36, 0.27, 0.11, 0.13)
-        || ellipse(point, 0.64, 0.27, 0.11, 0.13)
-    {
+    if ellipse(point, 0.36, 0.27, 0.11, 0.13) || ellipse(point, 0.64, 0.27, 0.11, 0.13) {
         return Some(BodyRegion::Ear);
     }
-    if ellipse(point, 0.40, 0.86, 0.11, 0.09)
-        || ellipse(point, 0.60, 0.86, 0.11, 0.09)
-    {
+    if ellipse(point, 0.40, 0.86, 0.11, 0.09) || ellipse(point, 0.60, 0.86, 0.11, 0.09) {
         return Some(BodyRegion::Paw);
     }
-    let tail = ellipse(point, 0.27, 0.70, 0.18, 0.25)
-        || ellipse(point, 0.73, 0.70, 0.18, 0.25);
+    let tail = ellipse(point, 0.27, 0.70, 0.18, 0.25) || ellipse(point, 0.73, 0.70, 0.18, 0.25);
     if tail && (point.x <= 0.36 || point.x >= 0.64) {
         return Some(BodyRegion::Tail);
     }
@@ -598,10 +577,8 @@ mod tests {
         let xs = [0.38, 0.58, 0.39, 0.59, 0.40, 0.58, 0.39];
         let mut found = None;
         for (index, x) in xs.into_iter().enumerate() {
-            found = state.update_head_pat(
-                Some(egui::pos2(x, 0.41)),
-                later(start, index as u64 * 120),
-            );
+            found =
+                state.update_head_pat(Some(egui::pos2(x, 0.41)), later(start, index as u64 * 120));
         }
         assert_eq!(found, Some("head_pat"));
     }
@@ -613,10 +590,7 @@ mod tests {
         let xs = [0.10, 0.90, 0.12, 0.88, 0.11, 0.89];
         let mut found = None;
         for (index, x) in xs.into_iter().enumerate() {
-            found = state.update_wave(
-                Some(egui::pos2(x, 0.48)),
-                later(start, index as u64 * 140),
-            );
+            found = state.update_wave(Some(egui::pos2(x, 0.48)), later(start, index as u64 * 140));
         }
         assert_eq!(found, Some("mouse_wave"));
     }
@@ -625,15 +599,9 @@ mod tests {
     fn narrow_motion_does_not_trigger_wave() {
         let mut state = EasterEggTriggerState::new();
         let start = Instant::now();
-        for (index, x) in [0.40, 0.55, 0.41, 0.54, 0.42, 0.53]
-            .into_iter()
-            .enumerate()
-        {
+        for (index, x) in [0.40, 0.55, 0.41, 0.54, 0.42, 0.53].into_iter().enumerate() {
             assert_eq!(
-                state.update_wave(
-                    Some(egui::pos2(x, 0.48)),
-                    later(start, index as u64 * 140),
-                ),
+                state.update_wave(Some(egui::pos2(x, 0.48)), later(start, index as u64 * 140),),
                 None
             );
         }
@@ -693,10 +661,7 @@ mod tests {
             );
         }
         assert_eq!(
-            state.update_circle(
-                Some(egui::vec2(-0.9, 0.0)),
-                later(start, 7 * 90 + 1_501),
-            ),
+            state.update_circle(Some(egui::vec2(-0.9, 0.0)), later(start, 7 * 90 + 1_501),),
             None
         );
         assert!(state

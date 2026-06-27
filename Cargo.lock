@@ -3866,12 +3866,19 @@ dependencies = [
  "directories",
  "eframe",
  "egui",
- "image",
  "rand",
  "raw-window-handle 0.6.2",
  "serde",
  "serde_json",
  "winreg",
+ "xiaohu-png-image",
+]
+
+[[package]]
+name = "xiaohu-png-image"
+version = "0.1.0"
+dependencies = [
+ "png",
 ]
 
 [[package]]

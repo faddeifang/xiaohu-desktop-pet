@@ -1125,10 +1125,9 @@ impl eframe::App for PetApp {
                             self.discover_easter_egg(ctx, "double_click");
                         }
                         PetInteraction::DragEnd => {
-                            let drag_egg_ids = self.easter_egg_triggers.finish_drag(
-                                Self::pointer_screen_pos(ctx),
-                                interaction_now,
-                            );
+                            let drag_egg_ids = self
+                                .easter_egg_triggers
+                                .finish_drag(Self::pointer_screen_pos(ctx), interaction_now);
                             self.dragging = false;
                             self.capture_position(ctx);
                             self.save_config();

@@ -1,6 +1,6 @@
 use std::fmt;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Cursor};
+use std::io::{BufRead, BufReader, Cursor, Seek};
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -139,7 +139,7 @@ pub fn load_from_memory(bytes: &[u8]) -> Result<DynamicImage, ImageError> {
     decode(Cursor::new(bytes))
 }
 
-fn decode<R: BufRead>(reader: R) -> Result<DynamicImage, ImageError> {
+fn decode<R: BufRead + Seek>(reader: R) -> Result<DynamicImage, ImageError> {
     let mut decoder = png::Decoder::new(reader);
     decoder.set_ignore_text_chunk(true);
     decoder.set_transformations(png::Transformations::ALPHA | png::Transformations::STRIP_16);

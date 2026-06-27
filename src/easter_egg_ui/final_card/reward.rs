@@ -9,6 +9,7 @@ use eframe::egui::{
 const STATUS_WIDTH: f32 = 126.0;
 const STATUS_CONTENT_WIDTH: f32 = STATUS_WIDTH - 28.0;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render_final_card(
     ui: &mut egui::Ui,
     texture: Option<&TextureHandle>,

@@ -71,8 +71,6 @@ fn remove_baked_checkerboard(image: &mut image::RgbaImage) {
             push_background(x, y + 1, &mut queue);
         }
     }
-    drop(push_background);
-
     for y in 0..height {
         for x in 0..width {
             if background[y * width + x] {

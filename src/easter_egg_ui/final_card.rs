@@ -4,6 +4,7 @@ mod reward;
 use crate::settings::AppConfig;
 use eframe::egui::{self, TextureHandle};
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render_final_card(
     ui: &mut egui::Ui,
     texture: Option<&TextureHandle>,
